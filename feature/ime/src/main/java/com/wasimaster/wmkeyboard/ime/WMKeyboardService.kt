@@ -2439,6 +2439,7 @@ open class WMKeyboardService : InputMethodService() {
             )
             revisionFragment = ""
             field = value
+            PinyinComposer.clearGlideStrokes()
             dropSpacebarCorrection()
             // After the line above, which still composes the word that ends.
             VietnameseConfig.resumedToneStyle = null
@@ -2744,6 +2745,7 @@ open class WMKeyboardService : InputMethodService() {
         if (_uiState.value.shiftMidWord) _uiState.update { it.copy(shiftMidWord = false) }
         if (composing.isEmpty()) {
             // Nor is anything known yet about the text around a new word.
+            PinyinComposer.clearGlideStrokes()
             addressWord = null
             addressFreeWord = null
             cleanStartWord = null
@@ -2763,6 +2765,7 @@ open class WMKeyboardService : InputMethodService() {
         }
         val caret = readingCaret
         if (caret in 0 until composing.length) {
+            PinyinComposer.clearGlideStrokes()
             // Into the middle of a reading (#960). The per-key frames are for
             // a word typed left to right, which this one no longer is.
             composing.insert(caret, text)
@@ -6660,6 +6663,7 @@ open class WMKeyboardService : InputMethodService() {
                 pushRegister(settings)
                 // Chinese Pinyin options the composer reads at call time (it stays a
                 // parameter-less singleton). Pushed from the same block, like above.
+                CjkConfig.pinyinEnhancedDecoding = settings.cjk.pinyinEnhancedDecoding
                 CjkConfig.jianpin = settings.cjk.pinyinJianpin
                 CjkConfig.fuzzyPinyin = settings.cjk.pinyinFuzzy
                 CjkConfig.fuzzyPinyinPairs = settings.cjk.pinyinFuzzyPairs
@@ -14798,9 +14802,18 @@ open class WMKeyboardService : InputMethodService() {
      * rather than straight to [onTextKey] so an alternate picked under a latched
      * Ctrl behaves like the base key instead of typing itself.
      */
+    private var literalPopupLatin = false
+
     fun onText(text: String) {
         vibrate()
-        onKey(Key(label = text))
+        val state = _uiState.value
+        val previous = literalPopupLatin
+        literalPopupLatin = literalChinesePopupText(state.language.id, state.composer.isConversion, text)
+        try {
+            onKey(Key(label = text))
+        } finally {
+            literalPopupLatin = previous
+        }
     }
 
     /**
@@ -17848,7 +17861,7 @@ open class WMKeyboardService : InputMethodService() {
         // A several-letter key on a board whose rules read the letters before
         // the next one (KaChaTaThaPa's క్ష): it joins the word like a letter.
         val spelledText = text.length > 1 && state.composer.buffersText(text, composing)
-        val isWordChar = singleWordChar || clusterContinuation || spelledText
+        val isWordChar = !literalPopupLatin && (singleWordChar || clusterContinuation || spelledText)
         // Avro is a transliterating input method: its composing must run even
         // in password fields and with the strip off, or the roman keys commit
         // untransliterated and no Bengali is produced. English composing
@@ -18840,6 +18853,7 @@ open class WMKeyboardService : InputMethodService() {
 
     private fun keyOutput(key: Key, state: KeyboardUiState): String {
         val base = key.output ?: key.label
+        if (literalPopupLatin) return base
         // The number row's other numeral system, picked from a hold (#309):
         // typed as offered, not cased and not rewritten back.
         if (base.startsWith(VERBATIM_DIGITS)) return base.substring(VERBATIM_DIGITS.length)
@@ -21076,7 +21090,7 @@ open class WMKeyboardService : InputMethodService() {
         clearGlidePreview()
         val composer = _uiState.value.composer
         gestureJob = serviceScope.launch {
-            val reading = onGlideLane { glideDecode(points, keys, keyWidthPx) }
+            val reading = onGlideLane { glideDecode(points, keys, keyWidthPx, phrase = composer === PinyinComposer && PinyinComposer.enhancedDecoding) }
             val word = reading.words.firstOrNull()
             val spelled = if (composer.glidesKanaReadings) {
                 word?.filter { it in 'ぁ'..'ゖ' || it == 'ー' }
@@ -21086,7 +21100,15 @@ open class WMKeyboardService : InputMethodService() {
             if (spelled.isNullOrEmpty()) return@launch
             val ic = currentInputConnection ?: return@launch
             if (_uiState.value.composer !== composer) return@launch
+            val start = composing.length
+            val appendAtEnd = readingCaret !in 0 until start
             appendComposing(spelled)
+            if (composer === PinyinComposer && PinyinComposer.enhancedDecoding && appendAtEnd) {
+                val alternatives = PinyinGlide.alternatives(reading.words, reading.scores, spelled)
+                if (alternatives.isNotEmpty()) {
+                    PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(start, spelled, alternatives))
+                }
+            }
             updateComposingText(ic)
             refreshSuggestions()
         }
@@ -28317,9 +28339,7 @@ open class WMKeyboardService : InputMethodService() {
             }.coerceIn(1, composing.length)
             ic.commitText(mixedLead(behind, chosen) + chosen, 1)
             behind = behind?.let { "$it$chosen" }
-            composing.delete(0, consumed)
-            val rest = composer.remainderAfterCommit(composing.toString())
-            if (rest.length != composing.length) composing = StringBuilder(rest)
+            advanceConversionReading(composer, buf, if (top != null) 0 else -1, consumed)
             if (top != null) {
                 CjkContext.committed(chosen)
                 rememberConversion(chosen, buf.substring(0, consumed))
@@ -28574,7 +28594,7 @@ open class WMKeyboardService : InputMethodService() {
         val composer = _uiState.value.composer
         if (chosen !in offer.words || offer.composer !== composer) return false
         ic.commitText(chosen, 1)
-        val index = composer.candidates(offer.reading, CANDIDATE_GRID_LIMIT).indexOf(chosen)
+        val index = composer.candidates(offer.reading, candidateGridLimit(composer)).indexOf(chosen)
         learnConversionPick(composer, offer.reading, index)
         CjkContext.before = offer.left + chosen
         rememberConversion(chosen, offer.reading)
@@ -28607,6 +28627,32 @@ open class WMKeyboardService : InputMethodService() {
         }
         CjkLearning.store?.let { store -> serviceScope.launch(Dispatchers.IO) { store.save() } }
         return true
+    }
+
+    /** Advance a picked reading, keeping the still-unconsumed touch evidence. */
+    private fun advanceConversionReading(
+        composer: Composer, buffer: String, index: Int, consumed: Int, resolvedRest: String? = null,
+    ) {
+        val literalRest = buffer.substring(consumed)
+        if (composer !== PinyinComposer || !PinyinComposer.enhancedDecoding) {
+            composing.delete(0, consumed)
+            val rest = composer.remainderAfterCommit(composing.toString())
+            if (rest.length != composing.length) composing = StringBuilder(rest)
+            return
+        }
+        val rest = resolvedRest ?: PinyinComposer.remainderForChoice(buffer, index, consumed)
+        val common = literalRest.commonSuffixWith(rest).length
+        val touches = if (composingTouch.size == buffer.length) composingTouch.takeLast(common) else emptyList()
+        composingTouch.clear()
+        repeat(rest.length - touches.size) { composingTouch.add(null) }
+        composingTouch.addAll(touches)
+        // Conversion can replace the rest of a stroke by another reading.
+        // Re-anchoring later strokes is sufficient; their paths are intact.
+        PinyinComposer.consumeGlidePrefix(consumed, rest.length - literalRest.length)
+        composing.replace(0, composing.length, rest)
+        composingKeys.clear()
+        composingHints.clear()
+        updatePinyinTapEvidence(rest)
     }
 
     /**
@@ -28670,14 +28716,15 @@ open class WMKeyboardService : InputMethodService() {
         // candidate's whole reading but teaches nothing about the word.
         // With a later segment focused (Mozc), the segments before it go in too.
         val written = piece ?: if (index >= 0) composer.committedText(buf, index, chosen) else chosen
+        // Resolve the rest while the same ranking is still current; learning
+        // the chosen candidate can change the ordering.
+        val rest = if (composer === PinyinComposer) PinyinComposer.remainderForChoice(buf, index, consumed, chosen) else null
         learnConversionPick(composer, buf, if (piece == null) index else -1)
         ic.commitText(mixedLead(behind, written) + written, 1)
         // The rest of a reading kept on the strip now sits after the pick: read
         // again by the [updateComposingText] below (#973).
         hiddenReadingCaret = -1
-        composing.delete(0, consumed)
-        val rest = composer.remainderAfterCommit(composing.toString())
-        if (rest.length != composing.length) composing = StringBuilder(rest)
+        advanceConversionReading(composer, buf, index, consumed, rest)
         // The raw reading is no Chinese for the next buffer to follow on from.
         if (index >= 0 || piece != null) CjkContext.committed(written) else CjkContext.before = ""
         // A single character of a word (以词定字) does not spell the reading
@@ -34753,6 +34800,10 @@ open class WMKeyboardService : InputMethodService() {
         commitResolution = null
         val typed = composing.toString()
         val composer = state.composer
+        if (composer === PinyinComposer) {
+            PinyinComposer.retainGlideStrokes(typed)
+            updatePinyinTapEvidence(typed)
+        }
         // A new reading: what is written before it is the context its first
         // word is scored after (#580 follow-up). Read once per reading, from
         // the field, since the caret may have moved since the last commit.
@@ -34794,10 +34845,11 @@ open class WMKeyboardService : InputMethodService() {
         suggestionJob = serviceScope.launch {
             // The T9 pad's syllable column (#635), worked out on the same pass.
             var readings = emptyList<String>()
+            var gridReadings = emptyList<String?>()
             var board: OctopusBoard = emptyMap()
             var bias: Map<Char, Float> = emptyMap()
             val (cands, expanded, found) = onTypingLane {
-                val cands = composer.candidates(typed)
+                val cands = trace(ImeTrace.SUGGEST) { composer.candidates(typed) }
                 readings = composer.readings(typed)
                 // Autopilot's keys: the Hanzi share no letters with the reading,
                 // so the readings behind them say what comes next (#1100).
@@ -34806,7 +34858,10 @@ open class WMKeyboardService : InputMethodService() {
                 }
                 // The grid is a widening of the same ranking, so it only costs
                 // anything while it is actually open.
-                val grid = if (gridOpen) composer.candidates(typed, CANDIDATE_GRID_LIMIT) else emptyList()
+                val grid = if (gridOpen) composer.candidates(typed, candidateGridLimit(composer)) else emptyList()
+                if (gridOpen && composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
+                    gridReadings = PinyinComposer.candidateInitialReadings(typed, candidateGridLimit(composer))
+                }
                 val english = conversionEnglish(state, typed)
                 // The strip's English words are spelled on these same keys, so
                 // they float over them as they would on an English board (#1028).
@@ -34840,6 +34895,7 @@ open class WMKeyboardService : InputMethodService() {
                     conversionReadings = readings,
                     autocorrectWord = null,
                     expandedCandidates = extras.into(expanded),
+                    expandedCandidateReadings = extras.readingsInto(gridReadings),
                     emojiSuggestions = emoji.map { e -> e.first },
                     punctuationSuggestions = emptyList(),
                     inlineEmoji = false,
@@ -34852,6 +34908,32 @@ open class WMKeyboardService : InputMethodService() {
                 currentInputConnection?.let(::updateComposingText)
             }
         }
+    }
+
+    /** Price possible pinyin substitutions using WM's existing live tap model. */
+    private fun updatePinyinTapEvidence(typed: String) {
+        val model = suggestionEngine?.touchModel
+        val frame = composingTouchFrame()
+        if (!PinyinComposer.enhancedDecoding || model == null || frame == null) {
+            PinyinComposer.setTapEvidence(typed, emptyMap())
+            return
+        }
+        val evidence = buildMap {
+            for ((index, point) in frame.withIndex()) {
+                if (point == null) continue
+                val literal = typed[index].lowercaseChar()
+                if (!model.knows(literal)) continue
+                val base = model.logLikelihood(point, literal)
+                put(index, buildMap {
+                    for (letter in 'a'..'z') {
+                        if (letter == literal || !model.knows(letter)) continue
+                        val relative = model.logLikelihood(point, letter) - base
+                        if (relative.isFinite()) put(letter, (relative - 0.7).coerceIn(-9.0, -0.5))
+                    }
+                })
+            }
+        }
+        PinyinComposer.setTapEvidence(typed, evidence)
     }
 
     /**
@@ -34897,6 +34979,13 @@ open class WMKeyboardService : InputMethodService() {
             english.isEmpty() || index < at -> index
             index < at + english.size -> -1
             else -> index - english.size
+        }
+
+        fun readingsInto(readings: List<String?>): List<String?> {
+            if (readings.isEmpty()) return emptyList()
+            val cut = at.coerceAtMost(readings.size)
+            return readings.take(cut) + List(english.size) { null } + readings.drop(cut) +
+                List(shortcuts.size) { null }
         }
     }
 
@@ -36361,6 +36450,10 @@ open class WMKeyboardService : InputMethodService() {
      */
     private val CANDIDATE_GRID_LIMIT = 100
 
+    private fun candidateGridLimit(composer: Composer): Int =
+        if (composer === PinyinComposer && PinyinComposer.fullPinyin) PinyinComposer.expandedCandidateLimit
+        else CANDIDATE_GRID_LIMIT
+
     /** English words offered beside a conversion reading's candidates (#633). */
     private val CONVERSION_ENGLISH_WORDS = 2
 
@@ -36642,7 +36735,10 @@ open class WMKeyboardService : InputMethodService() {
             commitConversionPrefix(ic, candidate)
             return
         }
-        val current = composer.candidates(composing.toString(), CANDIDATE_GRID_LIMIT).getOrNull(composerIndex)
+        val checkLimit = if (composer === PinyinComposer && PinyinComposer.fullPinyin) {
+            maxOf(PinyinComposer.quickCandidateLimit, composerIndex + 1)
+        } else candidateGridLimit(composer)
+        val current = composer.candidates(composing.toString(), checkLimit).getOrNull(composerIndex)
         commitConversionPrefix(ic, candidate, if (current == candidate) composerIndex else -1)
     }
 
@@ -36671,7 +36767,10 @@ open class WMKeyboardService : InputMethodService() {
             if (adjustment == CandidateAdjustment.BLOCK) onSuggestionHeld(candidate)
             return
         }
-        val list = composer.candidates(typed, CANDIDATE_GRID_LIMIT)
+        val checkLimit = if (composer === PinyinComposer && PinyinComposer.fullPinyin && !gridOpen) {
+            maxOf(PinyinComposer.quickCandidateLimit, composerIndex + 1)
+        } else candidateGridLimit(composer)
+        val list = composer.candidates(typed, checkLimit)
         val at = composerIndex.takeIf { list.getOrNull(it) == candidate } ?: list.indexOf(candidate)
         if (at < 0) return
         vibrate()
@@ -36691,10 +36790,17 @@ open class WMKeyboardService : InputMethodService() {
         composer.adjustChoice(typed, at, adjustment)
         CjkLearning.store?.let { store -> serviceScope.launch(Dispatchers.IO) { store.save() } }
         refreshConversionCandidates(_uiState.value)
-        if (gridOpen) {
-            val grid = composer.candidates(typed, CANDIDATE_GRID_LIMIT)
+        if (gridOpen && !(composer === PinyinComposer && PinyinComposer.hasGlideEvidence(typed))) {
+            val grid = composer.candidates(typed, candidateGridLimit(composer))
+            val readings = if (composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
+                PinyinComposer.candidateInitialReadings(typed, candidateGridLimit(composer))
+            } else emptyList()
+            val currentExtras = conversionExtras?.takeIf { e -> e.typed == typed }
             _uiState.update {
-                it.copy(expandedCandidates = conversionExtras?.takeIf { e -> e.typed == typed }?.into(grid) ?: grid)
+                it.copy(
+                    expandedCandidates = currentExtras?.into(grid) ?: grid,
+                    expandedCandidateReadings = currentExtras?.readingsInto(readings) ?: readings,
+                )
             }
         }
     }
@@ -36705,6 +36811,7 @@ open class WMKeyboardService : InputMethodService() {
      * words a swipe down opens.
      */
     fun onCandidatesExpand() {
+        vibrate()
         val state = _uiState.value
         if (state.panel == PanelMode.CANDIDATES) {
             _uiState.update { it.copy(panel = PanelMode.NONE, expandedCandidates = emptyList()) }
@@ -36716,15 +36823,25 @@ open class WMKeyboardService : InputMethodService() {
         }
         if (!state.composer.isConversion || composing.isEmpty()) return
         val typed = composing.toString()
-        val grid = state.composer.candidates(typed, CANDIDATE_GRID_LIMIT)
+        // Keep the main thread responsive for a long uncertain glide. Draw
+        // the already-ranked candidates, then fill the rest on the typing lane.
+        val deferred = state.composer === PinyinComposer && PinyinComposer.hasGlideEvidence(typed)
+        val limit = if (deferred) PinyinComposer.quickCandidateLimit else candidateGridLimit(state.composer)
+        val grid = state.composer.candidates(typed, limit)
+        val readings = if (state.composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
+            PinyinComposer.candidateInitialReadings(typed, limit)
+        } else emptyList()
+        val extras = conversionExtras?.takeIf { e -> e.typed == typed }
         _uiState.update {
             it.copy(
                 panel = PanelMode.CANDIDATES,
                 // The same positions as the strip, English words and all, so a
                 // pick from either resolves the same way.
-                expandedCandidates = conversionExtras?.takeIf { e -> e.typed == typed }?.into(grid) ?: grid,
+                expandedCandidates = extras?.into(grid) ?: grid,
+                expandedCandidateReadings = extras?.readingsInto(readings) ?: readings,
             )
         }
+        if (deferred) refreshConversionCandidates(_uiState.value)
     }
 
     /**
@@ -38071,8 +38188,11 @@ open class WMKeyboardService : InputMethodService() {
      * (#1519): the words that begin with that key's own letter are drawn the
      * same way, and fill the list with words [pinnedReading] then drops.
      */
-    private fun glideDecodeLimit(led: Boolean = false): Int =
-        if (led || glidesVietnamese()) maxOf(glideCandidateLimit(), VIETNAMESE_GLIDE_POOL) else glideCandidateLimit()
+    private fun glideDecodeLimit(led: Boolean = false): Int = when {
+        _uiState.value.composer === PinyinComposer && PinyinComposer.enhancedDecoding -> maxOf(glideCandidateLimit(), PinyinGlide.READING_POOL)
+        led || glidesVietnamese() -> maxOf(glideCandidateLimit(), VIETNAMESE_GLIDE_POOL)
+        else -> glideCandidateLimit()
+    }
 
     /** [reading] as the strip and the picker offer it, where one stroke draws several words ([VietnameseGlide.stripOrder]). */
     private fun inStripOrder(reading: GlideReading): GlideReading {

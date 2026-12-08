@@ -126,6 +126,8 @@
     <string name="ime_suggestion_bar_no_words_toast">There are no suggestions in this field</string>
     <string name="ime_smart_replies_dismiss_desc">Hide the smart replies</string>
     <string name="ime_candidates_more_desc">More candidates</string>
+    <string name="ime_pinyin_candidates_all">All</string>
+    <string name="ime_pinyin_candidates_single">Single</string>
     <string name="ime_emoji_panel_open_desc">Open the emoji panel</string>
     <string name="ime_symbol_set_switch_desc">Switch the symbol set</string>
     <!-- Menu item on a held entry of the symbol row: takes that entry out of

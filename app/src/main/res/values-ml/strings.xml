@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM കീബോർഡ് ഫോളോ ചെയ്യുക</string>
     <string name="about_free_software_body">WM കീബോർഡ് ഒരു സ്വതന്ത്ര സോഫ്റ്റ്‌വെയറാണ്. നിങ്ങൾക്ക് ഇത് ഉപയോഗിക്കാനും മാറ്റാനും മറ്റുള്ളവർക്ക് നൽകാനും കഴിയും. പകർപ്പവകാശ അറിയിപ്പും ലൈസൻസ് വാചകവും ഇതിനൊപ്പം സൂക്ഷിക്കേണ്ടതാണ്.</string>
     <string name="about_launcher_name_info">ഇത് നിങ്ങളുടെ ആപ്പ് ഡ്രോയറിലും ഹോം സ്‌ക്രീനിലും ഐക്കണിന് താഴെയുള്ള പേര് മാത്രമേ മാറ്റുകയുള്ളൂ. ആൻഡ്രോയിഡ് ആപ്പ് സെറ്റിംഗ്‌സ്, കീബോർഡ് ലിസ്റ്റ്, ആപ്പ് സ്റ്റോറുകൾ തുടങ്ങിയ മറ്റെല്ലായിടത്തും ആപ്പ് അതിന്റെ പൂർണ്ണ നാമം നിലനിർത്തുന്നു. നിങ്ങൾ ഐക്കണിൽ നിന്ന് ആപ്പ് തുറന്നാൽ, പേര് മാറ്റുമ്പോൾ ഈ സ്‌ക്രീൻ വീണ്ടും തുറക്കും. പുതിയ പേര് കാണിക്കാൻ നിങ്ങളുടെ ലോഞ്ചറിന് കുറച്ച് നിമിഷങ്ങൾ എടുത്തേക്കാം. ഐക്കൺ നിങ്ങളുടെ ഹോം സ്‌ക്രീനിൽ നിന്ന് പോയാൽ, ആപ്പ് ഡ്രോയറിൽ നിന്ന് അത് വീണ്ടും ചേർക്കുക.</string>
-    <string name="about_launcher_name_subtitle">\"WM Keyboard\" എന്നതിന് പകരം ആപ്പ് ഐക്കണിന് താഴെ \"WMK\" എന്ന് കാണിക്കുക</string>
+    <string name="about_launcher_name_subtitle">\"WM Keyboard\" എന്നതിന് പകരം ആപ്പ് ഐക്കണിന് താഴെ \"WMK CE\" എന്ന് കാണിക്കുക</string>
     <string name="about_launcher_name_title">ആപ്പിന്റെ ചെറിയ പേര്</string>
     <string name="about_launcher_shown_info">ഐക്കൺ നീക്കം ചെയ്യാൻ ഇത് ഓഫാക്കുക. കീബോർഡ് തുടർന്നും പ്രവർത്തിക്കും, കൂടാതെ ഈ ക്രമീകരണങ്ങൾ ഇപ്പോഴും ഒരു ടാപ്പ് അകലത്തിലുണ്ട്: കീബോർഡിലെ ക്രമീകരണ കീ, ആൻഡ്രോയിഡിന്റെ കീബോർഡ് ക്രമീകരണങ്ങളിലെ കീബോർഡിന്റെ എൻട്രി, അല്ലെങ്കിൽ ഒരു ക്രമീകരണ ലിങ്ക്. ഐക്കണിലെ ലോംഗ്-പ്രസ്സ് കുറുക്കുവഴികളും അതോടൊപ്പം പോകും. ആൻഡ്രോയിഡ് 10-ലും അതിനുശേഷമുള്ളവയിലും, സ്വന്തമായി ഐക്കൺ ഇല്ലാത്ത എല്ലാ ഇൻസ്റ്റാൾ ചെയ്ത ആപ്പുകൾക്കും ആൻഡ്രോയിഡ് അങ്ങനെ ചെയ്യുന്നതിനാൽ, ആപ്പ് വിവര പേജ് തുറക്കുന്ന ഒരു ഐക്കൺ അത് തിരികെ നൽകിയേക്കാം. ഫോണിനൊപ്പം വന്ന ആപ്പുകൾക്ക് മാത്രമേ ഇതിൽ നിന്ന് രക്ഷപ്പെടാൻ കഴിയൂ. എല്ലാ ആപ്പുകൾക്കും ഇത് നിർത്താൻ, ഒരു കമ്പ്യൂട്ടറിൽ നിന്ന് \'adb shell settings put global show_hidden_icon_apps_enabled 0\' എന്ന് റൺ ചെയ്യുക.</string>
     <string name="about_launcher_shown_subtitle">നിങ്ങളുടെ ആപ്പ് ഡ്രോയറിലും ഹോം സ്‌ക്രീനിലും ഉള്ള ആപ്പ് ഐക്കൺ</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">തീമുകൾ</string>
     <string name="ai_chat_picture_desc">ചിത്രം</string>
     <string name="ai_chat_picture_remove_desc">ചിത്രം നീക്കം ചെയ്യുക</string>
-    <string name="app_name">WM കീബോർഡ്</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">ഗൂഗിൾ ഫോണ്ടുകൾ, അല്ലെങ്കിൽ നിങ്ങളുടെ സ്വന്തം ഫോണ്ട് ഫയൽ ഇറക്കുമതി ചെയ്യുക</string>
     <string name="appearance_font_title">കീബോർഡ് ഫോണ്ട്</string>
     <plurals name="appearance_icons_changed_count">
@@ -3531,7 +3531,7 @@
     <string name="hue_pair_subtitle">ബ്രിഡ്ജിലെ വൃത്താകൃതിയിലുള്ള ബട്ടൺ അമർത്തുക, തുടർന്ന് മുപ്പത് സെക്കൻഡിനുള്ളിൽ \'പെയർ\' (Pair) ടാപ്പ് ചെയ്യുക. ബ്രിഡ്ജ് കീബോർഡിന് അതിന്റേതായ ഒരു കീ നൽകുന്നു.</string>
     <string name="hue_paired">പെയർ ചെയ്തു. ബ്രിഡ്ജിന്റെ സർട്ടിഫിക്കറ്റ് പിൻ ചെയ്തിരിക്കുന്നു: ഈ വിലാസത്തിലുള്ള മറ്റൊരു ബ്രിഡ്ജ് നിരസിക്കപ്പെടും.</string>
     <string name="imagegen_module_title">സ്റ്റിക്കർ ജനറേറ്റർ</string>
-    <string name="ime_name">WM കീബോർഡ്</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">ഇതൊരു Anki ഡെക്കാണ്. ആപ്പ് ഇതിനെ ഒരു വൊക്കാബുലറി പാക്കാക്കി മാറ്റുന്നു.</string>
     <string name="import_anki_title">ഫ്ലാഷ് കാർഡുകൾ ഇമ്പോർട്ട് ചെയ്യണോ?</string>
     <string name="import_api_keys_note">ഈ ഫയലിൽ API കീകൾ അടങ്ങിയിരിക്കുന്നു. നിങ്ങൾ ഇവിടെ സജ്ജീകരിച്ചിട്ടുള്ള കീകളെ ഇവ മാറ്റിസ്ഥാപിക്കും.</string>

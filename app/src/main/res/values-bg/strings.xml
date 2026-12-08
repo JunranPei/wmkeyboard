@@ -123,7 +123,7 @@
     <string name="about_follow_title">Последвайте WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard е свободен софтуер. Можете да го използвате, променяте и предоставяте на други хора. Трябва да запазите бележката за авторските права и текста на лиценза заедно с него.</string>
     <string name="about_launcher_name_info">Това променя само името под иконата в чекмеджето с приложения и на началния екран. Навсякъде другаде, като например в настройките на приложенията на Android, списъка с клавиатури и магазините за приложения, приложението запазва пълното си име. Ако сте отворили приложението от неговата икона, този екран ще се отвори отново, когато промените името. На вашия стартер може да му отнеме няколко секунди, за да покаже новото име. Ако иконата изчезне от началния екран, добавете я отново от чекмеджето с приложения.</string>
-    <string name="about_launcher_name_subtitle">Показване на „WMK“ под иконата на приложението, вместо „WM Keyboard“</string>
+    <string name="about_launcher_name_subtitle">Показване на „WMK CE“ под иконата на приложението, вместо „WM Keyboard Community Edition“</string>
     <string name="about_launcher_name_title">Кратко име на приложението</string>
     <string name="about_launcher_shown_info">Изключете това, за да премахнете иконата. Клавиатурата ще продължи да работи, а тези настройки все още ще са достъпни с едно докосване: клавишът за настройки на клавиатурата, записа на клавиатурата в настройките на Android или връзка към настройките. Преките пътища при продължително натискане върху иконата също ще изчезнат. В Android 10 и по-нови версии, Android може да върне икона, която отваря страницата с информация за приложението, тъй като прави това за всяко инсталирано приложение, което няма собствена икона. Само приложенията, които са дошли с телефона, избягват това. За да го спрете за всяко приложение, изпълнете adb shell settings put global show_hidden_icon_apps_enabled 0 от компютър.</string>
     <string name="about_launcher_shown_subtitle">Иконата на приложението в чекмеджето с приложения и на началния ви екран</string>
@@ -474,7 +474,7 @@
     <string name="addon_use_target_theme_label">Теми</string>
     <string name="ai_chat_picture_desc">Снимка</string>
     <string name="ai_chat_picture_remove_desc">Премахване на снимката</string>
-    <string name="app_name">WM Keyboard</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts или импортирайте собствен файл с шрифт</string>
     <string name="appearance_font_title">Шрифт на клавиатурата</string>
     <plurals name="appearance_icons_changed_count">
@@ -3535,7 +3535,7 @@
     <string name="hue_pair_subtitle">Натиснете кръглия бутон на моста, след което докоснете „Сдвояване“ в рамките на тридесет секунди. Мостът дава на клавиатурата собствен ключ.</string>
     <string name="hue_paired">Сдвоено. Сертификатът на моста е фиксиран: различен мост на този адрес ще бъде отказан.</string>
     <string name="imagegen_module_title">Генератор на стикери</string>
-    <string name="ime_name">WM Keyboard</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Това е тесте с карти Anki. Приложението го превръща в пакет с речник.</string>
     <string name="import_anki_title">Импортиране на флаш карти?</string>
     <string name="import_api_keys_note">Файлът съдържа API ключове. Те ще заменят ключовете, които сте задали тук.</string>

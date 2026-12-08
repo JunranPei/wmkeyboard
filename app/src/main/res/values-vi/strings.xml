@@ -123,7 +123,7 @@
     <string name="about_follow_title">Theo dõi Bàn phím WM</string>
     <string name="about_free_software_body">WM Keyboard là phần mềm miễn phí. Bạn có thể sử dụng, thay đổi và chia sẻ nó cho người khác. Bạn phải giữ nguyên thông báo bản quyền và văn bản giấy phép đi kèm với nó.</string>
     <string name="about_launcher_name_info">Thao tác này chỉ thay đổi tên bên dưới biểu tượng, trong ngăn kéo ứng dụng và trên màn hình chính của bạn. Ở mọi nơi khác, chẳng hạn như cài đặt ứng dụng Android, danh sách bàn phím và cửa hàng ứng dụng, ứng dụng vẫn giữ nguyên tên đầy đủ. Nếu bạn đã mở ứng dụng từ biểu tượng của nó, màn hình này sẽ mở lại khi bạn thay đổi tên. Trình khởi chạy của bạn có thể mất vài giây để hiển thị tên mới. Nếu biểu tượng biến mất khỏi màn hình chính, hãy thêm lại từ ngăn kéo ứng dụng.</string>
-    <string name="about_launcher_name_subtitle">Hiển thị \"WMK\" dưới biểu tượng ứng dụng, thay vì \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Hiển thị \"WMK CE\" dưới biểu tượng ứng dụng, thay vì \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">Tên ứng dụng ngắn</string>
     <string name="about_launcher_shown_info">Tắt tùy chọn này để xóa biểu tượng. Bàn phím vẫn hoạt động bình thường và bạn vẫn có thể truy cập các cài đặt này bằng một lần nhấn: phím cài đặt trên bàn phím, mục nhập bàn phím trong cài đặt bàn phím của Android hoặc liên kết cài đặt. Các phím tắt nhấn giữ trên biểu tượng sẽ bị xóa cùng với nó. Trên Android 10 trở lên, Android có thể hiển thị lại biểu tượng mở trang thông tin ứng dụng, vì hệ điều hành tự động thực hiện điều đó cho mọi ứng dụng đã cài đặt không có biểu tượng riêng. Chỉ những ứng dụng đi kèm với điện thoại mới thoát khỏi điều này. Để chặn việc này cho mọi ứng dụng, hãy chạy lệnh \'adb shell settings put global show_hidden_icon_apps_enabled 0\' từ máy tính.</string>
     <string name="about_launcher_shown_subtitle">Biểu tượng ứng dụng trong ngăn kéo ứng dụng và trên màn hình chính của bạn</string>
@@ -470,7 +470,7 @@
     <string name="addon_use_target_theme_label">Chủ đề</string>
     <string name="ai_chat_picture_desc">Hình ảnh</string>
     <string name="ai_chat_picture_remove_desc">Xóa hình ảnh</string>
-    <string name="app_name">Bàn phím WM</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, hoặc nhập tệp phông chữ của riêng bạn</string>
     <string name="appearance_font_title">Phông chữ bàn phím</string>
     <plurals name="appearance_icons_changed_count">
@@ -3528,7 +3528,7 @@
     <string name="hue_pair_subtitle">Nhấn nút tròn trên cầu nối, sau đó nhấn Ghép nối trong vòng ba mươi giây. Cầu nối sẽ cung cấp cho bàn phím một khóa riêng.</string>
     <string name="hue_paired">Đã ghép nối. Chứng chỉ của cầu nối đã được ghim: một cầu nối khác tại địa chỉ này sẽ bị từ chối.</string>
     <string name="imagegen_module_title">Trình tạo nhãn dán</string>
-    <string name="ime_name">Bàn phím WM</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Đây là một bộ thẻ Anki. Ứng dụng sẽ chuyển nó thành một gói từ vựng.</string>
     <string name="import_anki_title">Nhập thẻ ghi nhớ?</string>
     <string name="import_api_keys_note">Tệp có chứa các khóa API. Chúng sẽ thay thế các khóa bạn đã thiết lập ở đây.</string>

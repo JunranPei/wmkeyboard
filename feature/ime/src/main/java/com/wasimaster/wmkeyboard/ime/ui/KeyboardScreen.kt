@@ -110,6 +110,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -242,6 +243,7 @@ import com.wasimaster.wmkeyboard.core.input.composer.HanVariant
 import com.wasimaster.wmkeyboard.core.input.composer.KanaGlide
 import com.wasimaster.wmkeyboard.core.input.composer.MoakeyComposer
 import com.wasimaster.wmkeyboard.core.input.composer.NoComposer
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinComposer
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Stable
@@ -4488,6 +4490,7 @@ private class HeldCandidates(state: KeyboardUiState) {
 @Composable
 private fun TopBar(
     barState: KeyboardUiState,
+    candidatePanel: CandidatePanelState,
     /**
      * Whether the tools' own row is open, when the placement gives them one. The
      * bar reads the placement off the settings itself; only the row's open state
@@ -4542,6 +4545,11 @@ private fun TopBar(
 ) {
     // The strip is what typing changes: this is where the live fields come in.
     val state = withLiveTyping(barState)
+    LaunchedEffect(state.composingPreview) { candidatePanel.resetForReading(state.composingPreview) }
+    if (state.panel == PanelMode.CANDIDATES && state.settings.suggestionStrip.pinCandidateRow) {
+        CandidatePanelHeader(state, candidatePanel, onCandidate, onCandidatesExpand, suggestionHold.onCandidateAdjust)
+        return
+    }
     // "Show the toolbar instead" while suggestions are up; resets once the
     // suggestions go away so the bar returns to candidates next time.
     var toolbarOverride by remember { mutableStateOf(false) }
@@ -4959,6 +4967,7 @@ private fun TopBar(
     val stripMeasurer = rememberTextMeasurer(cacheSize = StripTextCacheSize)
     CompositionLocalProvider(
         LocalLayoutDirection provides stripDirection,
+        LocalCandidatePanelState provides candidatePanel,
         LocalStripTextMeasurer provides stripMeasurer,
     ) {
     // The bar's size is fixed by this box rather than by the row itself. The
@@ -7858,7 +7867,7 @@ internal fun fitSuggestionText(
  * No shift re-casing either: Han characters and kana have no case.
  */
 @Composable
-private fun RowScope.CandidateStrip(
+internal fun RowScope.CandidateStrip(
     candidates: List<String>,
     enabled: Boolean,
     alpha: () -> Float,
@@ -7880,8 +7889,11 @@ private fun RowScope.CandidateStrip(
     onCandidate: (String, Int) -> Unit,
     onExpand: () -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit = { _, _, _ -> },
+    expanded: Boolean = false,
 ) {
-    val listState = rememberLazyListState()
+    val panel = LocalCandidatePanelState.current
+    val listState = panel?.list ?: rememberLazyListState()
+    ObserveCandidateFirstRow(listState)
     // The held candidate whose menu fills the strip, by position; -1 for none.
     var menuFor by remember { mutableIntStateOf(-1) }
     // A new reading starts at the left edge, where its best candidates are.
@@ -7892,7 +7904,9 @@ private fun RowScope.CandidateStrip(
     LaunchedEffect(candidates) {
         // The menu belongs to the list it was opened on.
         menuFor = -1
-        listState.requestScrollToItem(highlighted.takeIf { it in candidates.indices } ?: 0)
+        if (panel == null || panel.changedReading(candidates)) {
+            listState.requestScrollToItem(highlighted.takeIf { it in candidates.indices } ?: 0)
+        }
     }
     val held = candidates.getOrNull(menuFor)
     if (held != null) {
@@ -8010,7 +8024,7 @@ private fun RowScope.CandidateStrip(
     IconHint(stringResource(R.string.ime_candidates_more_desc)) {
         IconButton(onClick = onExpand, enabled = enabled) {
             Icon(
-                Icons.Outlined.ArrowDropDown,
+                if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.ArrowDropDown,
                 contentDescription = stringResource(R.string.ime_candidates_more_desc),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -8030,16 +8044,29 @@ private fun RowScope.CandidateStrip(
 @Composable
 private fun CandidateGridPanel(
     state: KeyboardUiState,
+    panel: CandidatePanelState,
     onCandidate: (String, Int) -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit = { _, _, _ -> },
 ) {
+    CandidatePanelBody(state, panel) { visible ->
+        CandidateGridContent(state, visible, onCandidate, onAdjust)
+    }
+}
+
+@Composable
+private fun CandidateGridContent(
+    state: KeyboardUiState,
+    visible: List<Int>?,
+    onCandidate: (String, Int) -> Unit,
+    onAdjust: (String, Int, CandidateAdjustment) -> Unit,
+) {
     if (state.settings.suggestionStrip.textScaleFor(state.language.id) <= PlainSuggestionTextScale) {
-        CandidateGrid(state, wordWidth = Dp.Infinity, onCandidate, onAdjust)
+        CandidateGrid(state, wordWidth = Dp.Infinity, visible, onCandidate, onAdjust)
     } else {
         // How wide a word may be, for one past 160% that is wider (#1480).
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val wordWidth = maxWidth - CandidateGridPadding * 2 - CandidateGridChipPadding * 2
-            CandidateGrid(state, wordWidth, onCandidate, onAdjust)
+            CandidateGrid(state, wordWidth, visible, onCandidate, onAdjust)
         }
     }
 }
@@ -8049,6 +8076,7 @@ private fun CandidateGridPanel(
 private fun CandidateGrid(
     state: KeyboardUiState,
     wordWidth: Dp,
+    visible: List<Int>?,
     onCandidate: (String, Int) -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit,
 ) {
@@ -8158,13 +8186,14 @@ private fun CandidateGrid(
                 val chipPaddingPx = with(density) { (CandidateGridChipPadding * 2).roundToPx() }
                 val candidates = state.expandedCandidates
                 val wordSize = line?.size ?: (CandidateFontSize * textScale)
-                val rows = remember(candidates, cellPx, wordSize, baseStyle) {
+                val rows = remember(candidates, visible, cellPx, wordSize, baseStyle) {
                     val style = baseStyle.merge(
                         TextStyle(fontSize = wordSize, fontWeight = FontWeight.SemiBold),
                     )
                     val out = mutableListOf<MutableList<Pair<Int, Int>>>()
                     var used = columns
-                    candidates.forEachIndexed { index, word ->
+                    (visible ?: candidates.indices).forEach { index ->
+                        val word = candidates[index]
                         val width = measurer.measure(word, style, maxLines = 1).size.width + chipPaddingPx
                         val span = ((width + cellPx - 1) / cellPx).coerceIn(1, columns)
                         if (used + span > columns) {
@@ -8190,8 +8219,8 @@ private fun CandidateGrid(
             }
         } else {
             FlowRow(modifier = Modifier.fillMaxWidth()) {
-                state.expandedCandidates.forEachIndexed { index, candidate ->
-                    chip(Modifier, index, candidate)
+                (visible ?: state.expandedCandidates.indices).forEach { index ->
+                    chip(Modifier, index, state.expandedCandidates[index])
                 }
             }
         }
@@ -17691,6 +17720,7 @@ private fun KeyboardBody(
             // tools alike — so the keys claim its height. Not when the strip is
             // all there is: a view up only for a physical keyboard's candidates
             // would otherwise be an empty band (#419).
+            val candidatePanel = rememberCandidatePanelState(state)
             val topBarVisible = barShown(state) &&
                 !fullBleed &&
                 !emojiSearching && !clipboardSearching && !lockHidden
@@ -17797,6 +17827,7 @@ private fun KeyboardBody(
                                         state.settings.toolColorOverrides,
                                     ) { TopBar(
                                         state,
+                                        candidatePanel = candidatePanel,
                                         toolsRowOpen = toolsRowOpen,
                                         onToolsRowToggle = { toolsRowOpen = !toolsRowOpen },
                                         onSuggestion = onSuggestion,
@@ -18124,6 +18155,7 @@ private fun KeyboardBody(
         PanelMotionSlot(
             panel = shownPanel,
             animate = LocalKbTheme.current.motion.panels,
+            instantPanel = PanelMode.CANDIDATES.takeIf { state.settings.suggestionStrip.instantCandidateSwitch },
             modifier = if (shownPanel == PanelMode.NONE) Modifier else Modifier.leaveRoomBelow(roomBelow),
         ) {
         when (shownPanel) {
@@ -18302,7 +18334,7 @@ private fun KeyboardBody(
                 )
                 PanelMode.SOUND_HAPTICS -> SoundHapticsPanel(state, onSoundHaptic, onOpenRoute)
                 PanelMode.NUMPAD -> NumpadPanelHost(state, panelCallbacks)
-                PanelMode.CANDIDATES -> CandidateGridPanel(state, onCandidate, suggestionHold.onCandidateAdjust)
+                PanelMode.CANDIDATES -> CandidateGridPanel(state, candidatePanel, onCandidate, suggestionHold.onCandidateAdjust)
                 PanelMode.HANDWRITING -> HandwritingPanelHost(
                     state, panelCallbacks,
                     onStroke = onHandwritingStroke,
@@ -30838,6 +30870,14 @@ internal fun KeyButton(
             // only this detector can turn that into the alternates popup or a
             // repeating backspace. Hovering never reaches it — it waits for a
             // pointer that is down.
+            .languageKeySwipe(
+                enabled = key.action == KeyAction.LanguageSwitch && !settings.longPressLetterActions.globeDrag,
+                mode = settings.layoutBehavior.languageKeySwipe,
+                layouts = settings.switchLayoutIds(),
+                current = layoutId,
+                anchor = LocalLanguageAnchor.current.value,
+                onSelect = onLayoutSelect,
+            )
             .then(
                 Modifier.pointerInputKey(
                     key, settings.longPressDelayMs, settings.keyRepeat, settings.textEditing,

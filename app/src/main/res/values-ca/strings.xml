@@ -123,7 +123,7 @@
     <string name="about_follow_title">Segueix WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard és programari lliure. Pots utilitzar-lo, modificar-lo i distribuir-lo a altres persones. Has de mantenir l\'avís de drets d\'autor i el text de la llicència amb ell.</string>
     <string name="about_launcher_name_info">Això només canvia el nom sota la icona, al calaix d\'aplicacions i a la pantalla d\'inici. A tot arreu, com ara a la configuració d\'aplicacions d\'Android, la llista de teclats i les botigues d\'aplicacions, l\'aplicació manté el seu nom complet. Si heu obert l\'aplicació des de la seva icona, aquesta pantalla es torna a obrir quan canvieu el nom. El vostre llançador pot trigar uns segons a mostrar el nom nou. Si la icona desapareix de la pantalla d\'inici, torneu-la a afegir des del calaix d\'aplicacions.</string>
-    <string name="about_launcher_name_subtitle">Mostra \"WMK\" sota la icona de l\'aplicació, no \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Mostra \"WMK CE\" sota la icona de l\'aplicació, no \"WM Keyboard Community Edition\"</string>
     <string name="about_launcher_name_title">Nom curt de l\'aplicació</string>
     <string name="about_launcher_shown_info">Desactiva-ho per eliminar la icona. El teclat continuarà funcionant i aquests paràmetres encara seran a un toc de distància: la tecla de configuració del teclat, l\'entrada del teclat a la configuració del teclat d\'Android o un enllaç de configuració. Les dreceres de premsa llarga a la icona també desapareixeran. A Android 10 i versions posteriors, és possible que l\'Android torni a posar una icona que obri la pàgina d\'informació de l\'aplicació, ja que ho fa per a totes les aplicacions instal·lades que no tenen icona pròpia. Només les aplicacions que venien amb el telèfon se n\'escapen. Per aturar-ho per a totes les aplicacions, executa adb shell settings put global show_hidden_icon_apps_enabled 0 des d\'un ordinador.</string>
     <string name="about_launcher_shown_subtitle">La icona de l\'aplicació al calaix d\'aplicacions i a la pantalla d\'inici</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Temes</string>
     <string name="ai_chat_picture_desc">Imatge</string>
     <string name="ai_chat_picture_remove_desc">Elimina la imatge</string>
-    <string name="app_name">WM Keyboard</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, o importeu el vostre propi fitxer de tipus de lletra</string>
     <string name="appearance_font_title">Tipus de lletra del teclat</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Prem el botó rodó del pont i, a continuació, toca Vincular en un termini de trenta segons. El pont dóna al teclat una clau pròpia.</string>
     <string name="hue_paired">Vinculat. El certificat del pont està fixat: es refusarà qualsevol altre pont en aquesta adreça.</string>
     <string name="imagegen_module_title">Generador d\'adhesius</string>
-    <string name="ime_name">Teclat WM</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Aquest és un mall d\'Anki. L\'aplicació el converteix en un paquet de vocabulari.</string>
     <string name="import_anki_title">Voleu importar targetes de memòria?</string>
     <string name="import_api_keys_note">El fitxer conté claus d\'API. Aquestes substituiran les claus que has configurat aquí.</string>

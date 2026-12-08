@@ -123,7 +123,7 @@
     <string name="about_follow_title">ติดตาม WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard เป็นซอฟต์แวร์เสรี คุณสามารถใช้งาน แก้ไข และแจกจ่ายให้ผู้อื่นได้ โดยต้องคงประกาศลิขสิทธิ์และข้อความใบอนุญาตไว้ด้วย</string>
     <string name="about_launcher_name_info">การดำเนินการนี้จะเปลี่ยนเฉพาะชื่อใต้ไอคอนในลิ้นชักแอปและบนหน้าจอหลักของคุณเท่านั้น ในส่วนอื่นๆ เช่น การตั้งค่าแอป Android รายการแป้นพิมพ์ และร้านค้าแอป แอปจะยังคงใช้ชื่อเต็มตามเดิม หากคุณเปิดแอปจากไอคอน หน้าจอนี้จะเปิดขึ้นอีกครั้งเมื่อคุณเปลี่ยนชื่อ ตัวเรียกใช้งานของคุณอาจใช้เวลาสักครู่ในการแสดงชื่อใหม่ หากไอคอนหายไปจากหน้าจอหลัก ให้เพิ่มใหม่อีกครั้งจากลิ้นชักแอป</string>
-    <string name="about_launcher_name_subtitle">แสดง \"WMK\" ใต้ไอคอนแอป แทนที่จะเป็น \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">แสดง \"WMK CE\" ใต้ไอคอนแอป แทนที่จะเป็น \"WM Keyboard Community Edition\"</string>
     <string name="about_launcher_name_title">ชื่อแอปแบบย่อ</string>
     <string name="about_launcher_shown_info">ปิดการตั้งค่านี้เพื่อนำไอคอนออก แป้นพิมพ์จะยังคงทำงานได้ตามปกติ และคุณยังสามารถเข้าถึงการตั้งค่าเหล่านี้ได้ง่ายๆ ผ่านปุ่มการตั้งค่าบนแป้นพิมพ์ รายการแป้นพิมพ์ในการตั้งค่าแป้นพิมพ์ของ Android หรือลิงก์การตั้งค่า ทางลัดจากการกดค้างที่ไอคอนก็จะถูกนำออกไปด้วย ใน Android 10 ขึ้นไป Android อาจแสดงไอคอนที่เปิดหน้าข้อมูลแอปแทน เนื่องจากระบบจะทำเช่นนี้กับทุกแอปที่ติดตั้งโดยไม่มีไอคอนของตัวเอง มีเพียงแอปที่มาพร้อมกับโทรศัพท์เท่านั้นที่จะไม่ได้รับผลกระทบ หากต้องการปิดการแสดงผลสำหรับทุกแอป ให้รันคำสั่ง adb shell settings put global show_hidden_icon_apps_enabled 0 จากคอมพิวเตอร์</string>
     <string name="about_launcher_shown_subtitle">ไอคอนแอปในลิ้นชักแอปและบนหน้าจอหลักของคุณ</string>
@@ -470,7 +470,7 @@
     <string name="addon_use_target_theme_label">ธีม</string>
     <string name="ai_chat_picture_desc">รูปภาพ</string>
     <string name="ai_chat_picture_remove_desc">นำรูปภาพออก</string>
-    <string name="app_name">WM Keyboard</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts หรือนำเข้าไฟล์ฟอนต์ของคุณเอง</string>
     <string name="appearance_font_title">แบบอักษรแป้นพิมพ์</string>
     <plurals name="appearance_icons_changed_count">
@@ -3529,7 +3529,7 @@
     <string name="hue_pair_subtitle">กดปุ่มกลมบนบริดจ์ จากนั้นแตะจับคู่ภายในสามสิบวินาที บริดจ์จะกำหนดคีย์ของตัวเองให้กับแป้นพิมพ์</string>
     <string name="hue_paired">จับคู่แล้ว ใบรับรองของบริดจ์ถูกตรึงไว้: บริดจ์อื่นที่ที่อยู่นี้จะถูกปฏิเสธ</string>
     <string name="imagegen_module_title">เครื่องมือสร้างสติกเกอร์</string>
-    <string name="ime_name">WM Keyboard</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">นี่คือสำรับ Anki แอปจะเปลี่ยนให้เป็นชุดคำศัพท์</string>
     <string name="import_anki_title">นำเข้าแฟลชการ์ด?</string>
     <string name="import_api_keys_note">ไฟล์นี้มีคีย์ API ซึ่งจะเข้ามาแทนที่คีย์ที่คุณตั้งค่าไว้ที่นี่</string>

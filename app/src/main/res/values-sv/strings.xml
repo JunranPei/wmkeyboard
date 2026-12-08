@@ -123,7 +123,7 @@
     <string name="about_follow_title">Följ WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard är fri programvara. Du kan använda den, ändra den och ge den till andra. Du måste behålla upphovsrättsmeddelandet och licenstexten med den.</string>
     <string name="about_launcher_name_info">Detta ändrar endast namnet under ikonen, i din applåda och på din hemskärm. Överallt annars, som i Androids appinställningar, tangentbordslistan och appbutikerna, behåller appen sitt fullständiga namn. Om du öppnade appen från dess ikon öppnas den här skärmen igen när du ändrar namnet. Det kan ta några sekunder för din startskärm att visa det nya namnet. Om ikonen försvinner från din hemskärm, lägg till den igen från applådan.</string>
-    <string name="about_launcher_name_subtitle">Visa \"WMK\" under appikonen, inte \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Visa \"WMK CE\" under appikonen, inte \"WM Keyboard Community Edition\"</string>
     <string name="about_launcher_name_title">Kort appnamn</string>
     <string name="about_launcher_shown_info">Stäng av detta för att ta bort ikonen. Tangentbordet fortsätter att fungera och dessa inställningar är fortfarande bara ett tryck bort: inställningsknappen på tangentbordet, tangentbordets post i Androids tangentbordsinställningar eller en inställningslänk. Genvägarna för långtryck på ikonen försvinner också. På Android 10 och senare kan Android lägga tillbaka en ikon som öppnar sidan för appinfo istället, eftersom det gör det för varje installerad app som inte har en egen ikon. Endast appar som följde med telefonen slipper detta. För att stoppa det för varje app, kör adb shell settings put global show_hidden_icon_apps_enabled 0 från en dator.</string>
     <string name="about_launcher_shown_subtitle">Appikonen i din applåda och på din hemskärm</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Teman</string>
     <string name="ai_chat_picture_desc">Bild</string>
     <string name="ai_chat_picture_remove_desc">Ta bort bilden</string>
-    <string name="app_name">WM Keyboard</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, eller importera din egen typsnittsfil</string>
     <string name="appearance_font_title">Tangentbordsfont</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Tryck på den runda knappen på bryggan och tryck sedan på Parkoppla inom trettio sekunder. Bryggan ger tangentbordet en egen nyckel.</string>
     <string name="hue_paired">Ihopparad. Bryggans certifikat är låst: en annan brygga på denna adress kommer att nekas.</string>
     <string name="imagegen_module_title">Klistermärkesgenerator</string>
-    <string name="ime_name">WM-tangentbord</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Detta är en Anki-kortlek. Appen gör om den till ett ordförrådspaket.</string>
     <string name="import_anki_title">Importera flashcards?</string>
     <string name="import_api_keys_note">Filen innehåller API-nycklar. De ersätter nycklarna som du har ställt in här.</string>

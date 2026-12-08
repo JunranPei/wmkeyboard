@@ -38,6 +38,15 @@ https://github.com/user-attachments/assets/3bd063a9-6701-4ccd-82ef-edd40a42b8e0
 
 </div>
 
+## Fork identity
+
+This repository is a community fork of [Wasi Master's WM Keyboard](https://github.com/wasi-master/wmkeyboard).
+The upstream project name, package namespace, and original copyright and licence notices are retained.
+The local working name for this fork is **SmileBoard**; the distributable app is named **WM Keyboard Community Edition**.
+Fork changes include optional sentence-level Pinyin correction, grouped Pinyin candidates, a pinned candidate row, instant candidate-panel switching, language-key swipes, and a Chinese uppercase-letter popup fix.
+
+The documentation below is retained from upstream; download links and first-person descriptions refer to the upstream project and its author.
+
 ## Why I built this
 
 A keyboard is the one app that sees everything you write. Your messages, your passwords, your

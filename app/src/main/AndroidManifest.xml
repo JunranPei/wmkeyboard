@@ -662,7 +662,7 @@
              alias of MainActivity and exactly one of them is enabled. The About
              screen's "Short app name" switch flips which (app/LauncherName.kt).
              The application label above, which Android's app settings, the
-             keyboard list and every store read, stays "WM Keyboard".
+             keyboard list and every store read, is the community-edition name.
 
              Both names are stored state. PackageManager keeps the enabled state
              per component name, and launchers pin a home-screen icon by it, so

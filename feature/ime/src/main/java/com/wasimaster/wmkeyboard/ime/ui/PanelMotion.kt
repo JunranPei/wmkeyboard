@@ -325,13 +325,17 @@ internal fun PanelMotionSlot(
     panel: PanelMode,
     animate: Boolean,
     modifier: Modifier = Modifier,
+    instantPanel: PanelMode? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val origins = LocalPanelOrigins.current
     val slot = remember { PanelSlotState() }
     val first = rememberGraphicsLayer()
     val second = rememberGraphicsLayer()
-    val change = remember(panel) { slot.begin(panel, animate, origins, arrayOf(first, second)) }
+    val change = remember(panel) {
+        val animateChange = animate && panel != instantPanel && slot.shown != instantPanel
+        slot.begin(panel, animateChange, origins, arrayOf(first, second))
+    }
     LaunchedEffect(change) {
         if (change.leave.value < 1f) {
             launch {

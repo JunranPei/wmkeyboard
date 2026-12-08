@@ -2018,7 +2018,8 @@ internal fun AboutSettings(
 
     SettingsGroup(
         stringResource(R.string.about_app_title),
-        info = stringResource(R.string.about_free_software_body),
+        info = stringResource(R.string.smileboard_fork_attribution) + "\n\n" +
+            stringResource(R.string.about_free_software_body),
     ) {
         item {
             NavRow(

@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM کی بورڈ کو فالو کریں</string>
     <string name="about_free_software_body">WM کی بورڈ ایک مفت سافٹ ویئر ہے۔ آپ اسے استعمال کر سکتے ہیں، تبدیل کر سکتے ہیں اور دوسرے لوگوں کو دے سکتے ہیں۔ آپ کو اس کے ساتھ کاپی رائٹ نوٹس اور لائسنس کا متن برقرار رکھنا ہوگا۔</string>
     <string name="about_launcher_name_info">یہ صرف آئیکن کے نیچے، آپ کے ایپ ڈراور اور ہوم اسکرین پر نام تبدیل کرتا ہے۔ باقی ہر جگہ، جیسے اینڈرائیڈ ایپ سیٹنگز، کی بورڈ لسٹ اور ایپ اسٹورز میں، ایپ اپنا پورا نام برقرار رکھتی ہے۔ اگر آپ نے ایپ کو اس کے آئیکن سے کھولا ہے، تو نام تبدیل کرنے پر یہ اسکرین دوبارہ کھل جائے گی۔ آپ کے لانچر کو نیا نام دکھانے میں چند سیکنڈ لگ سکتے ہیں۔ اگر آئیکن آپ کی ہوم اسکرین سے ہٹ جائے تو اسے ایپ ڈراور سے دوبارہ شامل کریں۔</string>
-    <string name="about_launcher_name_subtitle">ایپ آئیکن کے نیچے \"WMK\" دکھائیں، نہ کہ \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">ایپ آئیکن کے نیچے \"WMK CE\" دکھائیں، نہ کہ \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">مختصر ایپ کا نام</string>
     <string name="about_launcher_shown_info">آئیکن کو ہٹانے کے لیے اسے بند کریں۔ کی بورڈ کام کرنا جاری رکھے گا، اور یہ سیٹنگز اب بھی ایک ٹیپ کی دوری پر ہوں گی: کی بورڈ پر موجود سیٹنگز کی، اینڈرائیڈ کی کی بورڈ سیٹنگز میں کی بورڈ کا اندراج، یا سیٹنگز کا لنک۔ آئیکن پر طویل پریس کرنے کے شارٹ کٹس اس کے ساتھ ختم ہو جائیں گے۔ اینڈرائیڈ 10 اور اس سے نئے ورژن پر، اینڈرائیڈ اس کے بجائے ایپ انفارمیشن کا صفحہ کھولنے والا آئیکن واپس لگا سکتا ہے، کیونکہ وہ ایسا ہر اس ایپ کے ساتھ کرتا ہے جس کا اپنا کوئی آئیکن نہیں ہوتا۔ صرف وہ ایپس اس سے بچ جاتی ہیں جو فون کے ساتھ آتی ہیں۔ ہر ایپ کے لیے اسے روکنے کے لیے، کمپیوٹر سے adb shell settings put global show_hidden_icon_apps_enabled 0 چلائیں۔</string>
     <string name="about_launcher_shown_subtitle">آپ کے ایپ ڈراور اور ہوم اسکرین پر موجود ایپ آئیکن</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">تھیمز</string>
     <string name="ai_chat_picture_desc">تصویر</string>
     <string name="ai_chat_picture_remove_desc">تصویر ہٹائیں</string>
-    <string name="app_name">WM کی بورڈ</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">گوگل فونٹس، یا اپنی فونٹ فائل درآمد کریں</string>
     <string name="appearance_font_title">کی بورڈ فونٹ</string>
     <plurals name="appearance_icons_changed_count">
@@ -3530,7 +3530,7 @@
     <string name="hue_pair_subtitle">برج پر گول بٹن دبائیں، پھر تیس سیکنڈ کے اندر جوڑا بنانے (Pair) پر ٹیپ کریں۔ برج کی بورڈ کو اپنی ایک کلید دیتا ہے۔</string>
     <string name="hue_paired">جوڑا بن گیا۔ برج کا سرٹیفکیٹ پن کر دیا گیا ہے: اس پتے پر کسی دوسرے برج کو مسترد کر دیا جائے گا۔</string>
     <string name="imagegen_module_title">اسٹیکر جنریٹر</string>
-    <string name="ime_name">WM کی بورڈ</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">یہ ایک Anki ڈیک ہے۔ ایپ اسے ایک وکیبلری پیک میں تبدیل کر دیتی ہے۔</string>
     <string name="import_anki_title">کیا فلیش کارڈز درآمد کریں؟</string>
     <string name="import_api_keys_note">فائل میں API کیز موجود ہیں۔ وہ ان کیز کی جگہ لے لیں گی جو آپ نے یہاں سیٹ کی ہیں۔</string>

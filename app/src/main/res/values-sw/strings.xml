@@ -123,7 +123,7 @@
     <string name="about_follow_title">Fuata Kibodi ya WM</string>
     <string name="about_free_software_body">WM Keyboard ni programu huru. Unaweza kuitumia, kuibadilisha na kuwapa watu wengine. Lazima uweke notisi ya hakimiliki na maandishi ya leseni pamoja nayo.</string>
     <string name="about_launcher_name_info">Hii inabadilisha jina chini ya ikoni pekee, katika droo ya programu yako na kwenye skrini yako ya nyumbani. Kwingineko kote, kama vile mipangilio ya programu ya Android, orodha ya kibodi na maduka ya programu, programu huhifadhi jina lake kamili. Ikiwa ulifungua programu kutoka kwa ikoni yake, skrini hii inafunguka tena unapobadilisha jina. Kizindua chako kinaweza kuchukua sekunde chache kuonyesha jina jipya. Ikiwa ikoni itaondoka kwenye skrini yako ya nyumbani, iongeze tena kutoka kwa droo ya programu.</string>
-    <string name="about_launcher_name_subtitle">Onyesha \"WMK\" chini ya ikoni ya programu, si \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Onyesha \"WMK CE\" chini ya ikoni ya programu, si \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">Jina fupi la programu</string>
     <string name="about_launcher_shown_info">Zima hii ili kuondoa ikoni. Kibodi itaendelea kufanya kazi, na mipangilio hii bado itapatikana kwa kugusa tu: ufunguo wa mipangilio kwenye kibodi, ingizo la kibodi katika mipangilio ya kibodi ya Android, au kiungo cha mipangilio. Njia za mkato za kubonyeza kwa muda mrefu kwenye ikoni zitaondoka nayo. Kwenye Android 10 na matoleo mapya zaidi, Android inaweza kuweka ikoni nyingine inayofungua ukurasa wa maelezo ya Programu badala yake, kwa sababu hufanya hivyo kwa kila programu iliyosakinishwa bila ikoni yake yenyewe. Programu zilizokuja na simu pekee ndizo zinazoweza kuepuka hili. Ili kuizuia kwa kila programu, endesha adb shell settings put global show_hidden_icon_apps_enabled 0 kutoka kwenye kompyuta.</string>
     <string name="about_launcher_shown_subtitle">Ikoni ya programu kwenye droo ya programu yako na kwenye skrini yako ya nyumbani</string>
@@ -475,7 +475,7 @@
     <string name="addon_use_target_theme_label">Mandhari</string>
     <string name="ai_chat_picture_desc">Picha</string>
     <string name="ai_chat_picture_remove_desc">Ondoa picha</string>
-    <string name="app_name">Kibodi ya WM</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, au leta faili yako ya fonti</string>
     <string name="appearance_font_title">Fonti ya kibodi</string>
     <plurals name="appearance_icons_changed_count">
@@ -3537,7 +3537,7 @@
     <string name="hue_pair_subtitle">Bonyeza kitufe cha duara kwenye daraja, kisha uguse Oanisha ndani ya sekunde thelathini. Daraja huipa kibodi ufunguo wake.</string>
     <string name="hue_paired">Imeoanishwa. Cheti cha daraja kimebandikwa: daraja tofauti katika anwani hii litakataliwa.</string>
     <string name="imagegen_module_title">Jenereta ya vibandiko</string>
-    <string name="ime_name">Kibodi ya WM</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Hii ni staha ya Anki. Programu inageuza hii kuwa kifurushi cha msamiati.</string>
     <string name="import_anki_title">Ingiza flashcards?</string>
     <string name="import_api_keys_note">Faili ina funguo za API. Zinachukua nafasi ya funguo ulizoweka hapa.</string>

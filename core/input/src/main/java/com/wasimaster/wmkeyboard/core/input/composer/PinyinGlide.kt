@@ -13,6 +13,45 @@ package com.wasimaster.wmkeyboard.core.input.composer
  */
 object PinyinGlide {
 
+    const val READING_POOL = 16
+    const val MAX_SCORE_GAP = 6.0
+
+    data class Alternative(val spelling: String, val penalty: Double)
+
+    /** Alternate readings of one stroke, anchored to the letters shown to the user. */
+    data class Stroke(val start: Int, val typed: String, val alternatives: List<Alternative>) {
+        val end: Int get() = start + typed.length
+
+        fun matches(buffer: String): Boolean = buffer.startsWith(typed, start)
+    }
+
+    /** Keep a bounded set of readings, using score differences within the same stroke. */
+    fun alternatives(words: List<String>, scores: List<Double>, typed: String): List<Alternative> {
+        val top = scores.firstOrNull()
+        return words.withIndex().drop(1).asSequence()
+            .map { (index, word) ->
+                val spelling = word.lowercase().filter { it in 'a'..'z' }
+                val gap = scores.getOrNull(index)?.let { score -> top?.minus(score) }
+                val penalty = -(gap?.takeIf { it.isFinite() } ?: index.toDouble()).coerceAtLeast(0.5)
+                Alternative(spelling, penalty)
+            }
+            .filter { it.spelling.isNotEmpty() && it.spelling != typed && it.penalty >= -MAX_SCORE_GAP }
+            .sortedByDescending { it.penalty }
+            .distinctBy { it.spelling }
+            .take(READING_POOL - 1)
+            .toList()
+    }
+
+    /** A small, diverse beam for feedback while another stroke can arrive. */
+    fun liveAlternatives(stroke: Stroke, valid: Set<String>): Stroke {
+        val closest = stroke.alternatives.takeWhile { it.penalty >= -3.5 }.take(6)
+            .ifEmpty { stroke.alternatives.take(1) }
+        fun units(reading: String): Int = PinyinSyllables.segment(reading, valid).size
+        val counts = (closest.map { units(it.spelling) } + units(stroke.typed)).toSet()
+        val different = stroke.alternatives.firstOrNull { units(it.spelling) !in counts }
+        return stroke.copy(alternatives = (closest + listOfNotNull(different)).distinct())
+    }
+
     /**
      * The spellings and their weights, from [dict] read with [syllables] for
      * the initials. Readings of one syllable are kept: they are the commonest

@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM कीबोर्ड फॉलो करा</string>
     <string name="about_free_software_body">WM कीबोर्ड हे मोफत सॉफ्टवेअर आहे. तुम्ही ते वापरू शकता, बदलू शकता आणि इतर लोकांना देऊ शकता. तुम्ही कॉपीराइट सूचना आणि परवाना मजकूर त्यासोबत ठेवणे आवश्यक आहे.</string>
     <string name="about_launcher_name_info">हे फक्त तुमच्या ॲप ड्रॉवर आणि होम स्क्रीनवरील आयकॉनच्या खालील नाव बदलते. इतर सर्व ठिकाणी, जसे की अँड्रॉइड ॲप सेटिंग्ज, कीबोर्ड सूची आणि ॲप स्टोअर्समध्ये, ॲप त्याचे पूर्ण नाव कायम ठेवते. जर तुम्ही ॲप त्याच्या आयकॉनवरून उघडले असेल, तर तुम्ही नाव बदलल्यावर ही स्क्रीन पुन्हा उघडते. नवीन नाव दाखवण्यासाठी तुमच्या लाँचरला काही सेकंद लागू शकतात. जर आयकॉन तुमच्या होम स्क्रीनवरून निघून गेला, तर तो ॲप ड्रॉवरमधून पुन्हा जोडा.</string>
-    <string name="about_launcher_name_subtitle">ॲप आयकॉनखाली \"WM Keyboard\" ऐवजी \"WMK\" दाखवा</string>
+    <string name="about_launcher_name_subtitle">ॲप आयकॉनखाली \"WM Keyboard\" ऐवजी \"WMK CE\" दाखवा</string>
     <string name="about_launcher_name_title">लहान ॲप नाव</string>
     <string name="about_launcher_shown_info">चिन्ह काढून टाकण्यासाठी हे बंद करा. कीबोर्ड काम करत राहील आणि या सेटिंग्ज अजूनही एका टॅपवर उपलब्ध आहेत: कीबोर्डवरील सेटिंग्ज की, अँड्रॉइडच्या कीबोर्ड सेटिंग्जमधील कीबोर्डची एन्ट्री किंवा सेटिंग्ज लिंक. चिन्हावरील लाँग-प्रेस शॉर्टकट देखील त्यासोबत जातील. अँड्रॉइड १० आणि नवीन आवृत्तीवर, अँड्रॉइड त्याऐवजी ॲप माहिती पृष्ठ उघडणारे चिन्ह परत ठेवू शकते, कारण ते स्वतःचे चिन्ह नसलेल्या प्रत्येक स्थापित ॲपसाठी असे करते. फक्त फोनसोबत आलेली ॲप्स यातून सुटतात. प्रत्येक ॲपसाठी हे थांबवण्यासाठी, संगणकावरून adb shell settings put global show_hidden_icon_apps_enabled 0 रन करा.</string>
     <string name="about_launcher_shown_subtitle">तुमच्या ॲप ड्रॉवरमधील आणि होम स्क्रीनवरील ॲप आयकॉन</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">थीम्स</string>
     <string name="ai_chat_picture_desc">चित्र</string>
     <string name="ai_chat_picture_remove_desc">चित्र काढून टाका</string>
-    <string name="app_name">WM कीबोर्ड</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google फॉन्ट्स, किंवा तुमची स्वतःची फॉन्ट फाईल इम्पोर्ट करा</string>
     <string name="appearance_font_title">कीबोर्ड फॉन्ट</string>
     <plurals name="appearance_icons_changed_count">
@@ -3531,7 +3531,7 @@
     <string name="hue_pair_subtitle">ब्रिजवरील गोल बटण दाबा, त्यानंतर तीस सेकंदांच्या आत \'पेअर\' वर टॅप करा. ब्रिज कीबोर्डला स्वतःची एक की देईल.</string>
     <string name="hue_paired">पेअर केले. ब्रिजचे प्रमाणपत्र पिन केलेले आहे: या पत्त्यावरील दुसरा ब्रिज नाकारला जाईल.</string>
     <string name="imagegen_module_title">स्टिकर जनरेटर</string>
-    <string name="ime_name">WM कीबोर्ड</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">ही एक Anki डेक फाइल आहे. ॲप याचे रूपांतर शब्दसंग्रह पॅकमध्ये करते.</string>
     <string name="import_anki_title">फ्लॅशकार्ड्स आयात करायचे?</string>
     <string name="import_api_keys_note">फाईलमध्ये API कीज आहेत. त्या तुम्ही येथे सेट केलेल्या कीजची जागा घेतील.</string>

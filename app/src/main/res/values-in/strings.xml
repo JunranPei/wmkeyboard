@@ -123,7 +123,7 @@
     <string name="about_follow_title">Ikuti WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard adalah perangkat lunak bebas. Anda dapat menggunakannya, mengubahnya, dan memberikannya kepada orang lain. Anda harus menyertakan pemberitahuan hak cipta dan teks lisensi bersamanya.</string>
     <string name="about_launcher_name_info">Ini hanya mengubah nama di bawah ikon, di laci aplikasi, dan di layar utama Anda. Di tempat lain, seperti setelan aplikasi Android, daftar keyboard, dan toko aplikasi, aplikasi tetap menggunakan nama lengkapnya. Jika Anda membuka aplikasi dari ikonnya, layar ini akan terbuka kembali saat Anda mengubah nama. Peluncur Anda mungkin memerlukan beberapa detik untuk menampilkan nama baru. Jika ikon hilang dari layar utama, tambahkan kembali dari laci aplikasi.</string>
-    <string name="about_launcher_name_subtitle">Tampilkan \"WMK\" di bawah ikon aplikasi, bukan \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Tampilkan \"WMK CE\" di bawah ikon aplikasi, bukan \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">Nama aplikasi singkat</string>
     <string name="about_launcher_shown_info">Matikan ini untuk menghapus ikon. Papan ketik tetap berfungsi, dan pengaturan ini masih dapat diakses dengan satu ketukan: tombol pengaturan pada papan ketik, entri papan ketik di pengaturan papan ketik Android, atau tautan pengaturan. Pintasan tekan lama pada ikon juga akan ikut hilang. Pada Android 10 dan yang lebih baru, Android mungkin akan menampilkan kembali ikon yang membuka halaman info Aplikasi, karena Android melakukan hal tersebut untuk setiap aplikasi terinstal yang tidak memiliki ikon sendiri. Hanya aplikasi bawaan ponsel yang tidak terpengaruh. Untuk menghentikannya pada semua aplikasi, jalankan adb shell settings put global show_hidden_icon_apps_enabled 0 dari komputer.</string>
     <string name="about_launcher_shown_subtitle">Ikon aplikasi di laci aplikasi dan di layar utama Anda</string>
@@ -471,7 +471,7 @@
     <string name="addon_use_target_theme_label">Tema</string>
     <string name="ai_chat_picture_desc">Gambar</string>
     <string name="ai_chat_picture_remove_desc">Hapus gambar</string>
-    <string name="app_name">Papan Ketik WM</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, atau impor file font Anda sendiri</string>
     <string name="appearance_font_title">Font keyboard</string>
     <plurals name="appearance_icons_changed_count">
@@ -3529,7 +3529,7 @@
     <string name="hue_pair_subtitle">Tekan tombol bulat pada bridge, lalu ketuk Pasangkan dalam waktu tiga puluh detik. Bridge akan memberikan kunci tersendiri untuk keyboard.</string>
     <string name="hue_paired">Telah dipasangkan. Sertifikat bridge disematkan: bridge lain di alamat ini akan ditolak.</string>
     <string name="imagegen_module_title">Generator stiker</string>
-    <string name="ime_name">Papan Ketik WM</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Ini adalah dek Anki. Aplikasi mengubahnya menjadi paket kosakata.</string>
     <string name="import_anki_title">Impor kartu flash?</string>
     <string name="import_api_keys_note">File tersebut memiliki kunci API. Kunci tersebut menggantikan kunci yang Anda tetapkan di sini.</string>

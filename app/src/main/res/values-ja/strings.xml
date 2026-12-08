@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM Keyboardをフォロー</string>
     <string name="about_free_software_body">WM Keyboardはフリーソフトウェアです。自由に使用、変更、配布することができます。著作権表示とライセンス条文を保持する必要があります。</string>
     <string name="about_launcher_name_info">これは、アプリドロワーやホーム画面上のアイコンの下に表示される名前のみを変更します。Androidのアプリ設定、キーボードリスト、アプリストアなど、その他の場所ではアプリの正式名称が保持されます。アイコンからアプリを開いた場合、名前を変更するとこの画面が再度開きます。ランチャーが新しい名前を表示するまで数秒かかる場合があります。ホーム画面からアイコンが消えた場合は、アプリドロワーから再度追加してください。</string>
-    <string name="about_launcher_name_subtitle">アプリアイコンの下に「WM Keyboard」ではなく「WMK」と表示する</string>
+    <string name="about_launcher_name_subtitle">アプリアイコンの下に「WM Keyboard Community Edition」ではなく「WMK CE」と表示する</string>
     <string name="about_launcher_name_title">短いアプリ名</string>
     <string name="about_launcher_shown_info">これをオフにするとアイコンが非表示になります。キーボードの動作には影響なく、設定はキーボード上の設定キー、Androidの設定メニュー、または設定リンクからいつでも開くことができます。アイコンに設定されていた長押しショートカットも一緒に削除されます。Android 10以降では、アイコンを持たないすべてのアプリに対してアイコンが表示されるという仕様により、アプリ情報ページを開くアイコンが再度表示される場合があります。標準搭載のアプリを除き、これが発生します。すべてのアプリでこれを停止するには、コンピューターから adb shell settings put global show_hidden_icon_apps_enabled 0 を実行してください。</string>
     <string name="about_launcher_shown_subtitle">アプリドロワーおよびホーム画面上のアプリアイコン</string>
@@ -471,7 +471,7 @@
     <string name="addon_use_target_theme_label">テーマ</string>
     <string name="ai_chat_picture_desc">画像</string>
     <string name="ai_chat_picture_remove_desc">画像を削除</string>
-    <string name="app_name">WM Keyboard</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts、または独自のフォントファイルをインポート</string>
     <string name="appearance_font_title">キーボードフォント</string>
     <plurals name="appearance_icons_changed_count">
@@ -3529,7 +3529,7 @@
     <string name="hue_pair_subtitle">ブリッジの丸いボタンを押してから、30秒以内に「ペアリング」をタップしてください。ブリッジはキーボードに独自のキーを割り当てます。</string>
     <string name="hue_paired">ペアリング済み。ブリッジの証明書が固定されています。このアドレスにある別のブリッジは拒否されます。</string>
     <string name="imagegen_module_title">ステッカー生成</string>
-    <string name="ime_name">WM Keyboard</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">これはAnkiデッキです。アプリはこれを語彙パックに変換します。</string>
     <string name="import_anki_title">フラッシュカードをインポートしますか？</string>
     <string name="import_api_keys_note">このファイルにはAPIキーが含まれています。ここで設定したキーが置き換えられます。</string>

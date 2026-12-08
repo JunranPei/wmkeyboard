@@ -1,0 +1,19 @@
+<resources>
+    <string name="smileboard_fork_attribution">WM Keyboard Community Edition (SmileBoard fork), based on WM Keyboard by Wasi Master. Upstream source: https://github.com/wasi-master/wmkeyboard. Original copyright and MIT licence retained.</string>
+    <string name="smileboard_pinyin_decoder_title">Pinyin decoding</string>
+    <string name="smileboard_pinyin_decoder_subtitle">Built-in full Pinyin; uses the same dictionaries and learned words</string>
+    <string name="smileboard_pinyin_decoder_standard">Original</string>
+    <string name="smileboard_pinyin_decoder_joint">Sentence correction</string>
+    <string name="smileboard_pinyin_panel_title">Grouped Pinyin candidates</string>
+    <string name="smileboard_pinyin_panel_subtitle">Show Pinyin reading groups and a single-character filter beside expanded candidates</string>
+    <string name="smileboard_candidate_pin_row_title">Keep the first candidate row</string>
+    <string name="smileboard_candidate_pin_row_subtitle">Keep the current row above the panel when showing more candidates</string>
+    <string name="smileboard_candidate_instant_title">Switch candidate panel instantly</string>
+    <string name="smileboard_candidate_instant_subtitle">Show candidates and return to the keys without the panel fade</string>
+    <string name="smileboard_language_key_swipe_title">Swipe the language key</string>
+    <string name="smileboard_language_key_swipe_subtitle">Left or up selects the previous layout; right or down selects the next. Tap and hold actions stay available.</string>
+    <string name="smileboard_language_key_swipe_off">Off</string>
+    <string name="smileboard_language_key_swipe_horizontal">Left and right</string>
+    <string name="smileboard_language_key_swipe_vertical">Up and down</string>
+    <string name="smileboard_language_key_swipe_both">All four directions</string>
+</resources>

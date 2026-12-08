@@ -15,6 +15,11 @@ import com.wasimaster.wmkeyboard.input.R
  */
 object CjkConfig {
 
+    /** Joint touch, glide and sentence decoding for built-in full Pinyin. */
+    @Volatile
+    var pinyinEnhancedDecoding: Boolean = true
+        set(value) { if (field != value) { field = value; CjkDictionaries.invalidate() } }
+
     /**
      * Fuzzy Pinyin: treat commonly-confused initials/finals as equivalent
      * (zh↔z, an↔ang, …) so an imprecise spelling still finds its characters.

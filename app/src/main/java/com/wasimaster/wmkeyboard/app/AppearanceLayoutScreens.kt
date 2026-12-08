@@ -2272,6 +2272,7 @@ internal fun LayoutBottomRowSettings(repository: SettingsRepository, settings: L
                 default = SettingsDefaults.showGlobeKey,
             ) { scope.launch { repository.setShowGlobeKey(it) } }
         }
+        languageKeySwipeRow(settings, repository, scope, globeShown && !globeAsEmoji)
         // Not hidden with the key: a physical keyboard's language key follows
         // it too.
         item(level = SettingLevel.ADVANCED) {

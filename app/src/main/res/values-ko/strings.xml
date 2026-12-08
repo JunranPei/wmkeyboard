@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM 키보드 팔로우</string>
     <string name="about_free_software_body">WM Keyboard는 자유 소프트웨어입니다. 사용, 변경 및 타인에게 배포할 수 있습니다. 저작권 고지와 라이선스 텍스트를 반드시 함께 유지해야 합니다.</string>
     <string name="about_launcher_name_info">이 설정은 앱 서랍과 홈 화면의 아이콘 아래 이름만 변경합니다. Android 앱 설정, 키보드 목록, 앱 스토어 등 다른 모든 곳에서는 앱의 전체 이름이 유지됩니다. 아이콘에서 앱을 열었다면 이름을 변경할 때 이 화면이 다시 열립니다. 런처에서 새 이름을 표시하는 데 몇 초 정도 걸릴 수 있습니다. 아이콘이 홈 화면에서 사라지면 앱 서랍에서 다시 추가하세요.</string>
-    <string name="about_launcher_name_subtitle">앱 아이콘 아래에 \"WM Keyboard\" 대신 \"WMK\" 표시</string>
+    <string name="about_launcher_name_subtitle">앱 아이콘 아래에 \"WM Keyboard\" 대신 \"WMK CE\" 표시</string>
     <string name="about_launcher_name_title">짧은 앱 이름</string>
     <string name="about_launcher_shown_info">이 기능을 끄면 아이콘이 제거됩니다. 키보드는 계속 작동하며, 키보드의 설정 키, Android 키보드 설정의 키보드 항목 또는 설정 링크를 통해 이러한 설정에 계속 액세스할 수 있습니다. 아이콘의 길게 누르기 바로가기도 함께 제거됩니다. Android 10 이상에서는 자체 아이콘이 없는 모든 설치된 앱에 대해 Android가 앱 정보 페이지를 여는 아이콘을 다시 표시할 수 있습니다. 휴대폰과 함께 제공된 앱만 이 예외에 해당합니다. 모든 앱에 대해 이를 중지하려면 컴퓨터에서 \'adb shell settings put global show_hidden_icon_apps_enabled 0\' 명령을 실행하세요.</string>
     <string name="about_launcher_shown_subtitle">앱 서랍과 홈 화면에 있는 앱 아이콘</string>
@@ -470,7 +470,7 @@
     <string name="addon_use_target_theme_label">테마</string>
     <string name="ai_chat_picture_desc">사진</string>
     <string name="ai_chat_picture_remove_desc">사진 제거</string>
-    <string name="app_name">WM 키보드</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts를 사용하거나 나만의 글꼴 파일을 가져오세요</string>
     <string name="appearance_font_title">키보드 글꼴</string>
     <plurals name="appearance_icons_changed_count">
@@ -3529,7 +3529,7 @@
     <string name="hue_pair_subtitle">브리지의 원형 버튼을 누른 후 30초 이내에 페어링을 탭하세요. 브리지가 키보드에 고유 키를 부여합니다.</string>
     <string name="hue_paired">페어링되었습니다. 브리지의 인증서가 고정되었습니다: 이 주소의 다른 브리지는 거부됩니다.</string>
     <string name="imagegen_module_title">스티커 생성기</string>
-    <string name="ime_name">WM 키보드</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">이것은 Anki 덱입니다. 앱이 이를 어휘 팩으로 변환합니다.</string>
     <string name="import_anki_title">플래시카드를 가져오시겠습니까?</string>
     <string name="import_api_keys_note">파일에 API 키가 포함되어 있습니다. 이 키들이 여기에 설정한 키를 대체합니다.</string>

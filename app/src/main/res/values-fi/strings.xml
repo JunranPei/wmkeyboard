@@ -123,7 +123,7 @@
     <string name="about_follow_title">Seuraa WM Keyboardia</string>
     <string name="about_free_software_body">WM Keyboard on vapaa ohjelmisto. Voit käyttää sitä, muuttaa sitä ja antaa sen muille ihmisille. Sinun on säilytettävä tekijänoikeusilmoitus ja lisenssiteksti sen mukana.</string>
     <string name="about_launcher_name_info">Tämä muuttaa vain kuvakkeen alla olevan nimen sovellusvalikossa ja aloitusnäytössä. Kaikkialla muualla, kuten Androidin sovellusasetuksissa, näppäimistöluettelossa ja sovelluskaupoissa, sovellus säilyttää koko nimensä. Jos avasit sovelluksen sen kuvakkeesta, tämä näyttö avautuu uudelleen, kun muutat nimeä. Käynnistimellä voi kestää muutama sekunti uuden nimen näyttämisessä. Jos kuvake katoaa aloitusnäytöltä, lisää se uudelleen sovellusvalikosta.</string>
-    <string name="about_launcher_name_subtitle">Näytä \"WMK\" sovelluskuvakkeen alla, ei \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Näytä \"WMK CE\" sovelluskuvakkeen alla, ei \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">Lyhyt sovelluksen nimi</string>
     <string name="about_launcher_shown_info">Poista tämä käytöstä poistaaksesi kuvakkeen. Näppäimistö toimii edelleen, ja nämä asetukset ovat yhä helposti saatavilla: näppäimistön asetusnäppäin, näppäimistön merkintä Androidin näppäimistöasetuksissa tai asetuslinkki. Pitkän painalluksen pikakuvakkeet poistuvat kuvakkeen mukana. Android 10:ssä ja uudemmissa Android saattaa palauttaa kuvakkeen, joka avaa sovellustietosivun, koska se tekee niin jokaiselle asennetulle sovellukselle, jolla ei ole omaa kuvaketta. Vain puhelimen mukana tulleet sovellukset välttyvät tältä. Voit estää tämän kaikilta sovelluksilta suorittamalla tietokoneelta komennon: adb shell settings put global show_hidden_icon_apps_enabled 0.</string>
     <string name="about_launcher_shown_subtitle">Sovelluskuvake sovellusvalikossa ja aloitusnäytössä</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Teemat</string>
     <string name="ai_chat_picture_desc">Kuva</string>
     <string name="ai_chat_picture_remove_desc">Poista kuva</string>
-    <string name="app_name">WM-näppäimistö</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts tai tuo oma fonttitiedostosi</string>
     <string name="appearance_font_title">Näppäimistön fontti</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Paina sillan pyöreää painiketta ja napauta sitten Muodosta pari kolmenkymmenen sekunnin kuluessa. Silta antaa näppäimistölle oman avaimen.</string>
     <string name="hue_paired">Pariliitetty. Sillan varmenne on lukittu: eri siltaa tässä osoitteessa ei hyväksytä.</string>
     <string name="imagegen_module_title">Tarra-generaattori</string>
-    <string name="ime_name">WM-näppäimistö</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Tämä on Anki-pakka. Sovellus muuttaa sen sanastopaketiksi.</string>
     <string name="import_anki_title">Tuodaanko muistikortit?</string>
     <string name="import_api_keys_note">Tiedosto sisältää API-avaimia. Ne korvaavat täällä asettamasi avaimet.</string>

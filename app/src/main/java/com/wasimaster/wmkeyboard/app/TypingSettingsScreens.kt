@@ -1388,6 +1388,7 @@ internal fun TypingSuggestionsSettings(
                 default = SettingsDefaults.suggestionStrip.swipeUpForMore,
             ) { scope.launch { repository.setSuggestionsSwipeUpForMore(it) } }
         }
+        candidatePanelRows(settings, repository, scope)
         item(visible = moreSuggestionsOn, level = SettingLevel.ADVANCED) {
             ToggleSetting(
                 R.string.typing_suggestion_expanded_grid_title,

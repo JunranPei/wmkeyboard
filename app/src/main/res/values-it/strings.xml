@@ -123,7 +123,7 @@
     <string name="about_follow_title">Segui WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard è un software libero. Puoi usarlo, modificarlo e distribuirlo ad altre persone. Devi mantenere l\'avviso di copyright e il testo della licenza insieme ad esso.</string>
     <string name="about_launcher_name_info">Questo modifica solo il nome sotto l\'icona, nel cassetto delle app e nella schermata iniziale. Ovunque altrove, come nelle impostazioni delle app Android, nell\'elenco delle tastiere e negli app store, l\'app mantiene il suo nome completo. Se hai aperto l\'app dalla sua icona, questa schermata si riaprirà quando cambierai il nome. Il tuo launcher potrebbe impiegare alcuni secondi per mostrare il nuovo nome. Se l\'icona scompare dalla schermata iniziale, aggiungila di nuovo dal cassetto delle app.</string>
-    <string name="about_launcher_name_subtitle">Mostra \"WMK\" sotto l\'icona dell\'app, non \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Mostra \"WMK CE\" sotto l\'icona dell\'app, non \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">Nome breve dell\'app</string>
     <string name="about_launcher_shown_info">Disattiva questa opzione per rimuovere l\'icona. La tastiera continuerà a funzionare e queste impostazioni rimarranno accessibili con un tocco: il tasto impostazioni sulla tastiera, la voce della tastiera nelle impostazioni Android o un link alle impostazioni. Le scorciatoie con pressione prolungata sull\'icona verranno rimosse. Su Android 10 e versioni successive, Android potrebbe ripristinare un\'icona che apre la pagina delle informazioni sull\'app, poiché lo fa per ogni app installata che non ha un\'icona propria. Solo le app preinstallate sul telefono ne sono esenti. Per disattivarlo per ogni app, esegui adb shell settings put global show_hidden_icon_apps_enabled 0 da un computer.</string>
     <string name="about_launcher_shown_subtitle">L\'icona dell\'app nel cassetto delle app e sulla schermata iniziale</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Temi</string>
     <string name="ai_chat_picture_desc">Immagine</string>
     <string name="ai_chat_picture_remove_desc">Rimuovi l\'immagine</string>
-    <string name="app_name">Tastiera WM</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, o importa il tuo file di font</string>
     <string name="appearance_font_title">Carattere della tastiera</string>
     <plurals name="appearance_icons_changed_count">
@@ -3530,7 +3530,7 @@
     <string name="hue_pair_subtitle">Premi il pulsante rotondo sul bridge, quindi tocca Associa entro trenta secondi. Il bridge assegnerà alla tastiera una chiave dedicata.</string>
     <string name="hue_paired">Accoppiato. Il certificato del bridge è bloccato: un bridge diverso a questo indirizzo verrà rifiutato.</string>
     <string name="imagegen_module_title">Generatore di adesivi</string>
-    <string name="ime_name">WM Keyboard</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Questo è un mazzo Anki. L\'app lo trasforma in un pacchetto di vocabolario.</string>
     <string name="import_anki_title">Importare le flashcard?</string>
     <string name="import_api_keys_note">Il file contiene chiavi API. Sostituiranno le chiavi impostate qui.</string>

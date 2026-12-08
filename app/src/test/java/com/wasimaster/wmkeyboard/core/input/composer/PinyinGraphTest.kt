@@ -18,7 +18,7 @@ class PinyinGraphTest {
 
     private val syllables = setOf(
         "xi", "an", "xian", "ni", "ne", "nin", "e", "hao", "ha", "o", "wo", "bu", "bi", "xiang", "xu",
-        "he", "huan", "men", "de", "ma", "fang", "fan", "gan", "ge", "qi",
+        "he", "huan", "men", "de", "ma", "fang", "fan", "gan", "ge", "qi", "jin", "tai", "tian",
     )
 
     @Before
@@ -34,6 +34,9 @@ class PinyinGraphTest {
                 "wo\t我\t996", "bu\t不\t995", "bi\t必\t700", "xu\t须\t600", "bixu\t必须\t800",
                 "xiang\t想\t900", "xihuan\t喜欢\t900", "he\t和\t970", "buxiang\t不想\t300",
                 "fangan\t方案\t700", "fang\t方\t900", "fan\t反\t800", "gan\t干\t800",
+                "xianghe\t想喝\t1000", "jin\t进\t930", "tai\t台\t900", "tian\t天\t900",
+                "jintian\t今天\t985", "wojintian\t我今天\t1000",
+                "huan\t欢\t900", "nihaowo\t你好我\t1000", "haohe\t好喝\t980",
             ),
         )
     }
@@ -42,6 +45,7 @@ class PinyinGraphTest {
     fun tearDown() = reset()
 
     private fun reset() {
+        CjkConfig.pinyinEnhancedDecoding = true
         CjkConfig.jianpin = true
         CjkConfig.fuzzyPinyin = false
         CjkConfig.doublePinyin = DoublePinyinScheme.OFF
@@ -51,6 +55,7 @@ class PinyinGraphTest {
         CjkDictionaries.pinyinNgrams = CjkNgrams.EMPTY
         PinyinSyllables.valid = emptySet()
         Jianpin.index = Jianpin.EMPTY
+        PinyinComposer.clearGlideStrokes()
         CjkLearning.store = null
     }
 
@@ -80,6 +85,15 @@ class PinyinGraphTest {
     }
 
     @Test
+    fun `expanded candidates group the same spelling by their leading syllable`() {
+        val groups = PinyinComposer.candidates("xian", 40)
+            .zip(PinyinComposer.candidateInitialReadings("xian", 40)).toMap()
+        assertEquals("xian", groups["先"])
+        assertEquals("xi", groups["西安"])
+        assertEquals("xi", groups["西"])
+    }
+
+    @Test
     fun `a split into more syllables than needed is not offered`() {
         // ni + ha + o spells the same letters as ni + hao, one syllable longer.
         for (c in PinyinComposer.candidates("nihao", 40)) {
@@ -96,6 +110,133 @@ class PinyinGraphTest {
         assertEquals(4, PinyinComposer.consumedFor("xiqn", "先"))
         // Nothing is repaired where the letters already spell syllables.
         assertFalse("先" in PinyinComposer.candidates("xi", 40))
+    }
+
+    @Test
+    fun `sentence decoding repairs a transposition despite a valid split`() {
+        val raw = "wojintain"
+        val candidates = PinyinComposer.candidates(raw, 40)
+        assertEquals(candidates.toString(), "我今天", candidates.first())
+        assertEquals(raw.length, PinyinComposer.consumedFor(raw, "我今天"))
+    }
+
+    @Test
+    fun `a suffix can recover an earlier swipe reading without changing the literal buffer`() {
+        val raw = "xianhe"
+        assertFalse("想喝" in PinyinComposer.candidates(raw, 40))
+        PinyinComposer.appendGlideStroke(
+            PinyinGlide.Stroke(0, "xian", listOf(PinyinGlide.Alternative("xiang", -1.0))),
+        )
+        assertEquals("先", PinyinComposer.candidates("xian").first())
+        val candidates = PinyinComposer.candidates(raw, 40)
+        assertEquals(candidates.toString(), "想喝", candidates.first())
+        assertEquals(raw.length, PinyinComposer.consumedFor(raw, "想喝"))
+        assertEquals(raw, PinyinComposer.typedReading(raw))
+        PinyinComposer.retainGlideStrokes("xia")
+        assertFalse("想喝" in PinyinComposer.candidates(raw, 40))
+    }
+
+    @Test
+    fun `a stroke can have a different number of syllables and keep its corrected suffix`() {
+        PinyinComposer.appendGlideStroke(
+            PinyinGlide.Stroke(0, "xian", listOf(PinyinGlide.Alternative("nihao", -0.5))),
+        )
+        PinyinComposer.appendGlideStroke(
+            PinyinGlide.Stroke(4, "wo", listOf(PinyinGlide.Alternative("he", -0.5))),
+        )
+        val buffer = "xianwo"
+        val cands = PinyinComposer.candidates(buffer, 120)
+        assertTrue(cands.toString(), "你好我" in cands)
+        val groups = cands.zip(PinyinComposer.candidateInitialReadings(buffer, 120)).toMap()
+        assertEquals("ni", groups["你好我"])
+        assertEquals("ni", groups["你"])
+        assertEquals("xian", groups["先"])
+        val pick = cands.indexOf("你")
+        assertTrue(cands.toString(), pick >= 0)
+        val consumed = PinyinComposer.consumedForIndex(buffer, pick)
+        assertTrue(consumed in 1 until 4)
+        val rest = PinyinComposer.remainderForChoice(buffer, pick, consumed)
+        assertEquals("haowo", rest)
+        PinyinComposer.consumeGlidePrefix(consumed, rest.length - (buffer.length - consumed))
+        PinyinComposer.retainGlideStrokes(rest)
+        assertTrue(PinyinComposer.candidates(rest, 120).toString(), "好喝" in PinyinComposer.candidates(rest, 120))
+    }
+
+    @Test
+    fun `a joint repair can reverse letters across a syllable boundary`() {
+        val cands = PinyinComposer.candidates("nhiaowo", 120)
+        assertTrue(cands.toString(), "你好我" in cands)
+        assertEquals(7, PinyinComposer.consumedFor("nhiaowo", "你好我"))
+    }
+
+    @Test
+    fun `close physical taps can suggest another legal short syllable`() {
+        // The asynchronous tap model says the touch behind i was close to e.
+        assertFalse("呢" in PinyinComposer.candidates("ni", 120))
+        PinyinComposer.setTapEvidence("ni", mapOf(1 to mapOf('e' to -0.5)))
+        assertTrue(PinyinComposer.candidates("ni", 120).toString(), "呢" in PinyinComposer.candidates("ni", 120))
+        PinyinComposer.setTapEvidence("ni", emptyMap())
+        assertFalse("呢" in PinyinComposer.candidates("ni", 120))
+    }
+
+    @Test
+    fun `original mode ignores enhanced touch evidence and still supplies reading groups`() {
+        CjkConfig.pinyinEnhancedDecoding = false
+        val original = PinyinComposer.candidates("ni", 120)
+        PinyinComposer.setTapEvidence("ni", mapOf(1 to mapOf('e' to -0.5)))
+        assertEquals(original, PinyinComposer.candidates("ni", 120))
+        assertFalse("呢" in original)
+        assertTrue(PinyinComposer.candidateInitialReadings("ni", 120).contains("ni"))
+        CjkConfig.pinyinEnhancedDecoding = true
+        assertTrue("呢" in PinyinComposer.candidates("ni", 120))
+        CjkConfig.pinyinEnhancedDecoding = false
+        assertEquals(original, PinyinComposer.candidates("ni", 120))
+    }
+
+    @Test
+    fun `switching off sentence correction restores the original glide ranking`() {
+        CjkConfig.pinyinEnhancedDecoding = false
+        val original = PinyinComposer.candidates("xianhe", 120)
+        CjkConfig.pinyinEnhancedDecoding = true
+        PinyinComposer.appendGlideStroke(
+            PinyinGlide.Stroke(0, "xian", listOf(PinyinGlide.Alternative("xiang", -1.0))),
+        )
+        assertEquals("想喝", PinyinComposer.candidates("xianhe", 120).first())
+        CjkConfig.pinyinEnhancedDecoding = false
+        assertFalse(PinyinComposer.hasGlideEvidence("xianhe"))
+        assertEquals(original, PinyinComposer.candidates("xianhe", 120))
+    }
+
+    @Test
+    fun `stroke alternatives retain close readings and reject far ones`() {
+        val alternatives = PinyinGlide.alternatives(
+            listOf("xian", "xiang", "xi", "xihuan", "xianhe", "nihao", "wo"),
+            listOf(0.0, -0.6, -1.0, -1.5, -2.0, -3.0, -10.0),
+            "xian",
+        )
+        assertEquals(listOf("xiang", "xi", "xihuan", "xianhe", "nihao"), alternatives.map { it.spelling })
+        assertEquals(-0.6, alternatives.first().penalty, 0.001)
+    }
+
+    @Test
+    fun `a less likely stroke reading still has its own candidate group`() {
+        PinyinComposer.appendGlideStroke(
+            PinyinGlide.Stroke(0, "xian", listOf(PinyinGlide.Alternative("xiang", -4.0))),
+        )
+        val candidates = PinyinComposer.candidates("xian", 120)
+        val groups = candidates.zip(PinyinComposer.candidateInitialReadings("xian", 120)).toMap()
+        assertEquals("先", candidates.first())
+        assertEquals("xian", groups["先"])
+        assertEquals("xiang", groups["想"])
+    }
+
+    @Test
+    fun `a valid stroke alternative can recover when literal segmentation stops`() {
+        CjkConfig.jianpin = false
+        PinyinComposer.appendGlideStroke(
+            PinyinGlide.Stroke(0, "nh", listOf(PinyinGlide.Alternative("nihao", -0.5))),
+        )
+        assertTrue(PinyinComposer.candidates("nhwo", 120).toString(), "你好我" in PinyinComposer.candidates("nhwo", 120))
     }
 
     // #1107: a thumb that meant the space bar and caught the row above.

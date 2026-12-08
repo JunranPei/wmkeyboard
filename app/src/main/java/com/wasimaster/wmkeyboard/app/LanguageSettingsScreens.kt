@@ -2458,6 +2458,7 @@ private fun CjkDictPackManager(
             stringResource(R.string.languages_cjk_pinyin_group_title),
             info = stringResource(R.string.languages_cjk_double_pinyin_info),
         ) {
+            pinyinEnhancementRows(settings, repository, scope)
             // Jianpin (简拼): the first letter of each syllable is enough, so
             // `wm` finds 我们. Every shipping Chinese IME does this by default
             // (#405). Under a Double Pinyin scheme a syllable is always two

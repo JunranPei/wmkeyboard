@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM ਕੀਬੋਰਡ ਨੂੰ ਫਾਲੋ ਕਰੋ</string>
     <string name="about_free_software_body">WM ਕੀਬੋਰਡ ਮੁਫਤ ਸਾਫਟਵੇਅਰ ਹੈ। ਤੁਸੀਂ ਇਸਦੀ ਵਰਤੋਂ ਕਰ ਸਕਦੇ ਹੋ, ਇਸਨੂੰ ਬਦਲ ਸਕਦੇ ਹੋ ਅਤੇ ਇਸਨੂੰ ਦੂਜੇ ਲੋਕਾਂ ਨੂੰ ਦੇ ਸਕਦੇ ਹੋ। ਤੁਹਾਨੂੰ ਇਸਦੇ ਨਾਲ ਕਾਪੀਰਾਈਟ ਨੋਟਿਸ ਅਤੇ ਲਾਇਸੈਂਸ ਟੈਕਸਟ ਨੂੰ ਰੱਖਣਾ ਚਾਹੀਦਾ ਹੈ।</string>
     <string name="about_launcher_name_info">ਇਹ ਸਿਰਫ਼ ਤੁਹਾਡੇ ਐਪ ਡ੍ਰਾਅਰ ਅਤੇ ਤੁਹਾਡੀ ਹੋਮ ਸਕ੍ਰੀਨ \'ਤੇ ਆਈਕਨ ਦੇ ਹੇਠਾਂ ਨਾਮ ਬਦਲਦਾ ਹੈ। ਬਾਕੀ ਹਰ ਥਾਂ, ਜਿਵੇਂ ਕਿ ਐਂਡਰੌਇਡ ਐਪ ਸੈਟਿੰਗਾਂ, ਕੀਬੋਰਡ ਸੂਚੀ ਅਤੇ ਐਪ ਸਟੋਰਾਂ ਵਿੱਚ, ਐਪ ਆਪਣਾ ਪੂਰਾ ਨਾਮ ਰੱਖਦੀ ਹੈ। ਜੇਕਰ ਤੁਸੀਂ ਐਪ ਨੂੰ ਇਸਦੇ ਆਈਕਨ ਤੋਂ ਖੋਲ੍ਹਿਆ ਹੈ, ਤਾਂ ਜਦੋਂ ਤੁਸੀਂ ਨਾਮ ਬਦਲਦੇ ਹੋ ਤਾਂ ਇਹ ਸਕ੍ਰੀਨ ਦੁਬਾਰਾ ਖੁੱਲ੍ਹ ਜਾਂਦੀ ਹੈ। ਤੁਹਾਡੇ ਲਾਂਚਰ ਨੂੰ ਨਵਾਂ ਨਾਮ ਦਿਖਾਉਣ ਵਿੱਚ ਕੁਝ ਸਕਿੰਟ ਲੱਗ ਸਕਦੇ ਹਨ। ਜੇਕਰ ਆਈਕਨ ਤੁਹਾਡੀ ਹੋਮ ਸਕ੍ਰੀਨ ਤੋਂ ਹਟ ਜਾਂਦਾ ਹੈ, ਤਾਂ ਇਸਨੂੰ ਐਪ ਡ੍ਰਾਅਰ ਤੋਂ ਦੁਬਾਰਾ ਸ਼ਾਮਲ ਕਰੋ।</string>
-    <string name="about_launcher_name_subtitle">ਐਪ ਆਈਕਨ ਦੇ ਹੇਠਾਂ \"WMK\" ਦਿਖਾਓ, ਨਾ ਕਿ \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">ਐਪ ਆਈਕਨ ਦੇ ਹੇਠਾਂ \"WMK CE\" ਦਿਖਾਓ, ਨਾ ਕਿ \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">ਛੋਟਾ ਐਪ ਨਾਮ</string>
     <string name="about_launcher_shown_info">ਆਈਕਨ ਨੂੰ ਹਟਾਉਣ ਲਈ ਇਸਨੂੰ ਬੰਦ ਕਰੋ। ਕੀਬੋਰਡ ਕੰਮ ਕਰਨਾ ਜਾਰੀ ਰੱਖਦਾ ਹੈ, ਅਤੇ ਇਹ ਸੈਟਿੰਗਾਂ ਹਾਲੇ ਵੀ ਇੱਕ ਟੈਪ ਦੀ ਦੂਰੀ \'ਤੇ ਹਨ: ਕੀਬੋਰਡ \'ਤੇ ਸੈਟਿੰਗਾਂ ਕੁੰਜੀ, ਐਂਡਰਾਇਡ ਦੀਆਂ ਕੀਬੋਰਡ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਕੀਬੋਰਡ ਦੀ ਐਂਟਰੀ, ਜਾਂ ਇੱਕ ਸੈਟਿੰਗ ਲਿੰਕ। ਆਈਕਨ \'ਤੇ ਲੰਬੇ ਸਮੇਂ ਤੱਕ ਦਬਾਉਣ ਵਾਲੇ ਸ਼ਾਰਟਕੱਟ ਵੀ ਇਸਦੇ ਨਾਲ ਚਲੇ ਜਾਂਦੇ ਹਨ। ਐਂਡਰਾਇਡ 10 ਅਤੇ ਨਵੇਂ ਵਰਜਨਾਂ \'ਤੇ, ਐਂਡਰਾਇਡ ਇੱਕ ਆਈਕਨ ਵਾਪਸ ਲਗਾ ਸਕਦਾ ਹੈ ਜੋ ਐਪ ਜਾਣਕਾਰੀ ਪੰਨੇ ਨੂੰ ਖੋਲ੍ਹਦਾ ਹੈ, ਕਿਉਂਕਿ ਇਹ ਹਰੇਕ ਸਥਾਪਿਤ ਐਪ ਲਈ ਅਜਿਹਾ ਕਰਦਾ ਹੈ ਜਿਸਦਾ ਆਪਣਾ ਕੋਈ ਆਈਕਨ ਨਹੀਂ ਹੁੰਦਾ। ਸਿਰਫ਼ ਫੋਨ ਨਾਲ ਆਉਣ ਵਾਲੀਆਂ ਐਪਸ ਹੀ ਇਸ ਤੋਂ ਬਚਦੀਆਂ ਹਨ। ਹਰੇਕ ਐਪ ਲਈ ਇਸਨੂੰ ਰੋਕਣ ਲਈ, ਇੱਕ ਕੰਪਿਊਟਰ ਤੋਂ \'adb shell settings put global show_hidden_icon_apps_enabled 0\' ਚਲਾਓ।</string>
     <string name="about_launcher_shown_subtitle">ਤੁਹਾਡੇ ਐਪ ਡ੍ਰਾਅਰ ਅਤੇ ਤੁਹਾਡੀ ਹੋਮ ਸਕ੍ਰੀਨ \'ਤੇ ਐਪ ਆਈਕਨ</string>
@@ -475,7 +475,7 @@
     <string name="addon_use_target_theme_label">ਥੀਮ</string>
     <string name="ai_chat_picture_desc">ਤਸਵੀਰ</string>
     <string name="ai_chat_picture_remove_desc">ਤਸਵੀਰ ਹਟਾਓ</string>
-    <string name="app_name">WM ਕੀਬੋਰਡ</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, ਜਾਂ ਆਪਣੀ ਖੁਦ ਦੀ ਫੌਂਟ ਫਾਈਲ ਆਯਾਤ ਕਰੋ</string>
     <string name="appearance_font_title">ਕੀਬੋਰਡ ਫੌਂਟ</string>
     <plurals name="appearance_icons_changed_count">
@@ -3534,7 +3534,7 @@
     <string name="hue_pair_subtitle">ਬ੍ਰਿਜ \'ਤੇ ਗੋਲ ਬਟਨ ਦਬਾਓ, ਫਿਰ ਤੀਹ ਸਕਿੰਟਾਂ ਦੇ ਅੰਦਰ ਪੇਅਰ (Pair) \'ਤੇ ਟੈਪ ਕਰੋ। ਬ੍ਰਿਜ ਕੀਬੋਰਡ ਨੂੰ ਆਪਣੀ ਇੱਕ ਵੱਖਰੀ ਕੁੰਜੀ ਦਿੰਦਾ ਹੈ।</string>
     <string name="hue_paired">ਪੇਅਰ ਕੀਤਾ ਗਿਆ। ਬ੍ਰਿਜ ਦਾ ਸਰਟੀਫਿਕੇਟ ਪਿੰਨ ਕੀਤਾ ਗਿਆ ਹੈ: ਇਸ ਪਤੇ \'ਤੇ ਕਿਸੇ ਵੱਖਰੇ ਬ੍ਰਿਜ ਨੂੰ ਅਸਵੀਕਾਰ ਕਰ ਦਿੱਤਾ ਜਾਵੇਗਾ।</string>
     <string name="imagegen_module_title">ਸਟਿੱਕਰ ਜਨਰੇਟਰ</string>
-    <string name="ime_name">WM ਕੀਬੋਰਡ</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">ਇਹ ਇੱਕ Anki ਡੈੱਕ ਹੈ। ਐਪ ਇਸਨੂੰ ਸ਼ਬਦਾਵਲੀ ਪੈਕ ਵਿੱਚ ਬਦਲ ਦਿੰਦੀ ਹੈ।</string>
     <string name="import_anki_title">ਫਲੈਸ਼ਕਾਰਡ ਇੰਪੋਰਟ ਕਰੀਏ?</string>
     <string name="import_api_keys_note">ਫਾਈਲ ਵਿੱਚ API ਕੁੰਜੀਆਂ ਹਨ। ਉਹ ਇੱਥੇ ਤੁਹਾਡੇ ਦੁਆਰਾ ਸੈੱਟ ਕੀਤੀਆਂ ਕੁੰਜੀਆਂ ਨੂੰ ਬਦਲ ਦਿੰਦੀਆਂ ਹਨ।</string>

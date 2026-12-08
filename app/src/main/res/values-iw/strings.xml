@@ -123,7 +123,7 @@
     <string name="about_follow_title">עקוב אחר WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard היא תוכנה חופשית. באפשרותך להשתמש בה, לשנות אותה ולהפיץ אותה לאחרים. עליך לשמור על הודעת זכויות היוצרים ועל טקסט הרישיון המצורפים אליה.</string>
     <string name="about_launcher_name_info">זה משנה רק את השם מתחת לאייקון, במגירת האפליקציות ובמסך הבית שלך. בכל מקום אחר, כמו בהגדרות האפליקציות של אנדרואיד, ברשימת המקלדות ובחנויות האפליקציות, האפליקציה שומרת על שמה המלא. אם פתחת את האפליקציה מהאייקון שלה, מסך זה ייפתח שוב כשתשנה את השם. למשגר שלך עשויות לקחת כמה שניות להציג את השם החדש. אם האייקון נעלם ממסך הבית, הוסף אותו שוב ממגירת האפליקציות.</string>
-    <string name="about_launcher_name_subtitle">הצג \"WMK\" מתחת לאייקון האפליקציה, לא \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">הצג \"WMK CE\" מתחת לאייקון האפליקציה, לא \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">שם אפליקציה קצר</string>
     <string name="about_launcher_shown_info">כבה הגדרה זו כדי להסיר את האייקון. המקלדת תמשיך לעבוד, ועדיין ניתן יהיה לגשת להגדרות אלו בלחיצה אחת: דרך מקש ההגדרות במקלדת, דרך הרישום של המקלדת בהגדרות המקלדת של אנדרואיד, או באמצעות קישור הגדרות. קיצורי הדרך בלחיצה ארוכה על האייקון יוסרו גם הם. בגרסאות אנדרואיד 10 ומעלה, המערכת עלולה להחזיר אייקון שפותח את דף פרטי האפליקציה במקום, שכן כך היא פועלת עבור כל אפליקציה מותקנת שאין לה אייקון משלה. רק אפליקציות שהגיעו עם המכשיר מהיצרן פטורות מכך. כדי למנוע זאת עבור כל האפליקציות, הרץ את הפקודה adb shell settings put global show_hidden_icon_apps_enabled 0 ממחשב.</string>
     <string name="about_launcher_shown_subtitle">סמל האפליקציה במגירת האפליקציות ובמסך הבית שלך</string>
@@ -471,7 +471,7 @@
     <string name="addon_use_target_theme_label">ערכות נושא</string>
     <string name="ai_chat_picture_desc">תמונה</string>
     <string name="ai_chat_picture_remove_desc">הסר את התמונה</string>
-    <string name="app_name">מקלדת WM</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">גופני Google, או ייבוא קובץ גופן משלך</string>
     <string name="appearance_font_title">גופן המקלדת</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">לחץ על הכפתור העגול בגשר, ולאחר מכן הקש על \'צמד\' תוך שלושים שניות. הגשר יעניק למקלדת מפתח משלה.</string>
     <string name="hue_paired">צומד. האישור של הגשר מוצמד: גשר אחר בכתובת זו יידחה.</string>
     <string name="imagegen_module_title">מחולל מדבקות</string>
-    <string name="ime_name">מקלדת WM</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">זוהי חפיסת Anki. האפליקציה הופכת אותה לחבילת אוצר מילים.</string>
     <string name="import_anki_title">לייבא כרטיסיות?</string>
     <string name="import_api_keys_note">הקובץ מכיל מפתחות API. הם יחליפו את המפתחות שהגדרת כאן.</string>

@@ -123,7 +123,7 @@
     <string name="about_follow_title">Suivre WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard est un logiciel libre. Vous pouvez l\'utiliser, le modifier et le distribuer à d\'autres personnes. Vous devez conserver l\'avis de droit d\'auteur et le texte de la licence avec celui-ci.</string>
     <string name="about_launcher_name_info">Cela modifie uniquement le nom sous l\'icône, dans votre tiroir d\'applications et sur votre écran d\'accueil. Partout ailleurs, comme dans les paramètres des applications Android, la liste des claviers et les magasins d\'applications, l\'application conserve son nom complet. Si vous avez ouvert l\'application depuis son icône, cet écran s\'ouvre à nouveau lorsque vous modifiez le nom. Votre lanceur peut mettre quelques secondes à afficher le nouveau nom. Si l\'icône disparaît de votre écran d\'accueil, ajoutez-la à nouveau depuis le tiroir d\'applications.</string>
-    <string name="about_launcher_name_subtitle">Afficher \"WMK\" sous l\'icône de l\'application, et non \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Afficher \"WMK CE\" sous l\'icône de l\'application, et non \"WM Keyboard\"</string>
     <string name="about_launcher_name_title">Nom court de l\'application</string>
     <string name="about_launcher_shown_info">Désactivez cette option pour supprimer l\'icône. Le clavier continuera de fonctionner et ces paramètres resteront accessibles : via la touche paramètres du clavier, l\'entrée du clavier dans les paramètres Android, ou un lien vers les paramètres. Les raccourcis par appui long sur l\'icône disparaîtront également. Sur Android 10 et versions ultérieures, Android peut remplacer l\'icône par celle qui ouvre la page d\'informations de l\'application, car c\'est le comportement par défaut pour toute application installée sans icône propre. Seules les applications préinstallées sur le téléphone échappent à cette règle. Pour désactiver cela pour toutes les applications, exécutez la commande adb shell settings put global show_hidden_icon_apps_enabled 0 depuis un ordinateur.</string>
     <string name="about_launcher_shown_subtitle">L\'icône de l\'application dans votre tiroir d\'applications et sur votre écran d\'accueil</string>
@@ -470,7 +470,7 @@
     <string name="addon_use_target_theme_label">Thèmes</string>
     <string name="ai_chat_picture_desc">Image</string>
     <string name="ai_chat_picture_remove_desc">Supprimer l\'image</string>
-    <string name="app_name">Clavier WM</string>
+    <string name="app_name">WM Keyboard Community Edition</string>
     <string name="appearance_font_subtitle">Google Fonts, ou importez votre propre fichier de police</string>
     <string name="appearance_font_title">Police du clavier</string>
     <plurals name="appearance_icons_changed_count">
@@ -3528,7 +3528,7 @@
     <string name="hue_pair_subtitle">Appuyez sur le bouton rond du pont, puis appuyez sur Associer dans les trente secondes. Le pont donne au clavier sa propre clé.</string>
     <string name="hue_paired">Appairé. Le certificat du pont est épinglé : un pont différent à cette adresse sera refusé.</string>
     <string name="imagegen_module_title">Générateur d\'autocollants</string>
-    <string name="ime_name">Clavier WM</string>
+    <string name="ime_name">WM Keyboard Community Edition</string>
     <string name="import_anki_body">Il s\'agit d\'un paquet Anki. L\'application le transforme en pack de vocabulaire.</string>
     <string name="import_anki_title">Importer des cartes mémoire ?</string>
     <string name="import_api_keys_note">Le fichier contient des clés API. Elles remplaceront les clés que vous avez définies ici.</string>

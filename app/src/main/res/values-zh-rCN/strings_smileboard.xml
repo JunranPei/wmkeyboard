@@ -1,0 +1,19 @@
+<resources>
+    <string name="smileboard_fork_attribution">WM 键盘社区版（SmileBoard fork），基于 Wasi Master 的 WM Keyboard。上游源码：https://github.com/wasi-master/wmkeyboard。保留原作者版权声明和 MIT 许可文本。</string>
+    <string name="smileboard_pinyin_decoder_title">拼音解码方式</string>
+    <string name="smileboard_pinyin_decoder_subtitle">用于内置全拼，共用词库与学习记录</string>
+    <string name="smileboard_pinyin_decoder_standard">原版</string>
+    <string name="smileboard_pinyin_decoder_joint">整句纠错</string>
+    <string name="smileboard_pinyin_panel_title">拼音分组候选</string>
+    <string name="smileboard_pinyin_panel_subtitle">在展开候选的左侧显示拼音读音分组和单字筛选</string>
+    <string name="smileboard_candidate_pin_row_title">展开时固定候选首行</string>
+    <string name="smileboard_candidate_pin_row_subtitle">展开更多候选时，首行留在原位，其余候选显示在下方</string>
+    <string name="smileboard_candidate_instant_title">候选面板立即切换</string>
+    <string name="smileboard_candidate_instant_subtitle">展开候选及恢复键盘时直接切换，关闭面板淡出效果</string>
+    <string name="smileboard_language_key_swipe_title">语言键滑动切换</string>
+    <string name="smileboard_language_key_swipe_subtitle">左滑或上滑切到上一个布局，右滑或下滑切到下一个，保留点按与长按操作</string>
+    <string name="smileboard_language_key_swipe_off">关闭</string>
+    <string name="smileboard_language_key_swipe_horizontal">左右滑动</string>
+    <string name="smileboard_language_key_swipe_vertical">上下滑动</string>
+    <string name="smileboard_language_key_swipe_both">四向滑动</string>
+</resources>

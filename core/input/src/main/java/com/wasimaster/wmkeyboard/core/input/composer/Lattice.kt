@@ -143,6 +143,8 @@ object Lattice {
         val consumed: IntArray,
         /** Per node, the arcs leaving it. The first arc of a node is its as-typed reading. */
         val arcs: Array<List<Arc>>,
+        /** For an alternate input path, the actual reading still to compose after a prefix pick. */
+        val remainders: List<String?>? = null,
     ) {
         val end: Int get() = consumed.size - 1
     }
@@ -311,6 +313,7 @@ object Lattice {
         val reading: String,
         /** Built through a repaired key ([Arc.correction]). */
         val corrected: Boolean = false,
+        val remainder: String? = null,
     )
 
     /**
@@ -434,13 +437,20 @@ object Lattice {
         arcStart[graph.arcs.size] = a
         val consumed = IntArray(opts.limit)
         val scores = DoubleArray(opts.limit)
+        // The native decoder only uses consumed positions for coverage ordering
+        // and returning the selected endpoint. Include the node identity for
+        // alternative paths with different remaining readings at one offset.
+        val stride = if (graph.remainders != null) graph.consumed.size + 1 else 1
+        val positions = if (stride == 1) graph.consumed else IntArray(graph.consumed.size) { node ->
+            graph.consumed[node] * stride + node
+        }
         val text = CjkNative.decode(
             dict.handle,
             ngrams.handle,
             if (opts.hanLevels) HanLevels.table.handle else 0L,
             user?.handle ?: 0L,
             scope.bits,
-            graph.consumed,
+            positions,
             arcStart,
             arcTo,
             arcFlags,
@@ -472,7 +482,11 @@ object Lattice {
         if (text.isEmpty()) return emptyList()
         val parts = text.split(SEP)
         return List(parts.size / 2) { i ->
-            Cand(parts[2 * i], consumed[i] ushr 1, scores[i], parts[2 * i + 1], consumed[i] and 1 != 0)
+            val position = consumed[i] ushr 1
+            Cand(
+                parts[2 * i], position / stride, scores[i], parts[2 * i + 1],
+                consumed[i] and 1 != 0, graph.remainders?.get(position % stride),
+            )
         }
     }
 

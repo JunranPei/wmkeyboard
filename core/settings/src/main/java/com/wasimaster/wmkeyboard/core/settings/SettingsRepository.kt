@@ -7333,6 +7333,10 @@ enum class ReadingOnSwitch {
 }
 
 data class CjkSettings(
+    /** Optional full-Pinyin decoder; shares the built-in dictionaries and learning. */
+    val pinyinEnhancedDecoding: Boolean = true,
+    /** Grouped candidate panel with its first row kept on the suggestion strip. */
+    val pinyinGroupedCandidates: Boolean = true,
     /**
      * Chinese: Jianpin (简拼), a bare initial standing for any syllable that
      * starts with it, so `wm` finds 我们. On by default, as in every shipping
@@ -11638,6 +11642,8 @@ data class LayoutBehaviorSettings(
      * key changes until someone asks for it.
      */
     val globeTypingGuardMs: Int = 0,
+    /** Directional swipes beginning on the language key; taps retain their existing action. */
+    val languageKeySwipe: LanguageKeySwipe = LanguageKeySwipe.BOTH,
     /**
      * How round the docked keyboard's top corners are, in dp (0 = square, the
      * default). The corners are cut out of the whole board, so the app shows
@@ -12481,6 +12487,10 @@ val DefaultSpaceAfterSuggestionOffLangs: Set<String> = emptySet()
  * DataStore keys stay flat.
  */
 data class SuggestionStripSettings(
+    /** Keep the first candidate row above the expanded panel. */
+    val pinCandidateRow: Boolean = true,
+    /** Switch between candidates and keys without a frozen outgoing frame. */
+    val instantCandidateSwitch: Boolean = true,
     /**
      * Offer a row of common punctuation ( . , ? ! ' ) beside the word
      * candidates, so a full stop or comma is one tap away without a detour to
@@ -14293,6 +14303,7 @@ class SettingsRepository(private val context: Context) {
         private val GLOBE_TOOL = stringPreferencesKey("globe_tool")
         private val HINT_FLICK = booleanPreferencesKey("hint_flick")
         private val CAPITAL_FLICK = booleanPreferencesKey("capital_flick")
+        private val LANGUAGE_KEY_SWIPE = stringPreferencesKey("smileboard_language_key_swipe")
         private val GLOBE_TYPING_GUARD_MS = intPreferencesKey("globe_typing_guard_ms")
         private val GLOBE_DRAG_SHORTCUTS = booleanPreferencesKey("globe_drag_shortcuts")
         private val BOARD_CORNER_TOP = intPreferencesKey("board_corner_top")
@@ -14560,6 +14571,8 @@ class SettingsRepository(private val context: Context) {
          * in. Never written again.
          */
         private val CONJUNCT_BACKSPACE = booleanPreferencesKey("conjunct_backspace")
+        private val PINYIN_ENHANCED_DECODING = booleanPreferencesKey("smileboard_pinyin_enhanced_decoding")
+        private val PINYIN_GROUPED_CANDIDATES = booleanPreferencesKey("smileboard_pinyin_grouped_candidates")
         private val PINYIN_JIANPIN = booleanPreferencesKey("pinyin_jianpin")
         private val PINYIN_FUZZY = booleanPreferencesKey("pinyin_fuzzy")
         private val PINYIN_SHORTCUTS = booleanPreferencesKey("pinyin_shortcuts")
@@ -15383,6 +15396,8 @@ class SettingsRepository(private val context: Context) {
         private val SUGGESTION_PAGES_EMOJI = booleanPreferencesKey("suggestion_pages_emoji")
         private val SUGGESTION_PAGES_FANCY = booleanPreferencesKey("suggestion_pages_fancy")
         private val SUGGESTIONS_SWIPE_UP_FOR_MORE = booleanPreferencesKey("suggestions_swipe_up_for_more")
+        private val PIN_CANDIDATE_ROW = booleanPreferencesKey("smileboard_pin_candidate_row")
+        private val INSTANT_CANDIDATE_SWITCH = booleanPreferencesKey("smileboard_instant_candidate_switch")
         private val SUGGESTIONS_EXPANDED_GRID = booleanPreferencesKey("suggestions_expanded_grid")
         private val CORRECTIONS_VERSION = intPreferencesKey("corrections_version")
         private val EMOJI_ROW_ABOVE_TOOLBAR = booleanPreferencesKey("emoji_row_above_toolbar")
@@ -17018,6 +17033,8 @@ class SettingsRepository(private val context: Context) {
 
     private fun readCjk(p: Preferences, defaults: KeyboardSettings) =
         CjkSettings(
+            pinyinEnhancedDecoding = p[PINYIN_ENHANCED_DECODING] ?: defaults.cjk.pinyinEnhancedDecoding,
+            pinyinGroupedCandidates = p[PINYIN_GROUPED_CANDIDATES] ?: defaults.cjk.pinyinGroupedCandidates,
             pinyinJianpin = p[PINYIN_JIANPIN] ?: defaults.cjk.pinyinJianpin,
             pinyinFuzzy = p[PINYIN_FUZZY] ?: defaults.cjk.pinyinFuzzy,
             pinyinShortcuts = p[PINYIN_SHORTCUTS] ?: defaults.cjk.pinyinShortcuts,
@@ -17372,6 +17389,8 @@ class SettingsRepository(private val context: Context) {
             pagesEmoji = p[SUGGESTION_PAGES_EMOJI] ?: defaults.suggestionStrip.pagesEmoji,
             pagesFancy = p[SUGGESTION_PAGES_FANCY] ?: defaults.suggestionStrip.pagesFancy,
             swipeUpForMore = p[SUGGESTIONS_SWIPE_UP_FOR_MORE] ?: defaults.suggestionStrip.swipeUpForMore,
+            pinCandidateRow = p[PIN_CANDIDATE_ROW] ?: defaults.suggestionStrip.pinCandidateRow,
+            instantCandidateSwitch = p[INSTANT_CANDIDATE_SWITCH] ?: defaults.suggestionStrip.instantCandidateSwitch,
             expandedGrid = p[SUGGESTIONS_EXPANDED_GRID] ?: defaults.suggestionStrip.expandedGrid,
             correctionsVersion = p[CORRECTIONS_VERSION]
                 ?: defaults.suggestionStrip.correctionsVersion,
@@ -17622,6 +17641,8 @@ class SettingsRepository(private val context: Context) {
                 ?: defaults.layoutBehavior.labelCase,
             hintFlick = p[HINT_FLICK] ?: defaults.layoutBehavior.hintFlick,
             capitalFlick = p[CAPITAL_FLICK] ?: defaults.layoutBehavior.capitalFlick,
+            languageKeySwipe = p[LANGUAGE_KEY_SWIPE]?.let { name -> LanguageKeySwipe.entries.firstOrNull { it.name == name } }
+                ?: defaults.layoutBehavior.languageKeySwipe,
             globeTypingGuardMs = p[GLOBE_TYPING_GUARD_MS]?.coerceIn(GlobeTypingGuardMsRange)
                 ?: defaults.layoutBehavior.globeTypingGuardMs,
             boardCornerTopDp = p[BOARD_CORNER_TOP]?.coerceIn(BoardCornerRadiusRange)
@@ -21113,6 +21134,12 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSuggestionsSwipeUpForMore(value: Boolean) =
         editPrefs { it[SUGGESTIONS_SWIPE_UP_FOR_MORE] = value }
+
+    suspend fun setPinCandidateRow(value: Boolean) =
+        editPrefs { it[PIN_CANDIDATE_ROW] = value }
+
+    suspend fun setInstantCandidateSwitch(value: Boolean) =
+        editPrefs { it[INSTANT_CANDIDATE_SWITCH] = value }
 
     suspend fun setSuggestionsExpandedGrid(value: Boolean) =
         editPrefs { it[SUGGESTIONS_EXPANDED_GRID] = value }
@@ -27257,6 +27284,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCapitalFlick(value: Boolean) =
         editPrefs { it[CAPITAL_FLICK] = value }
 
+    suspend fun setLanguageKeySwipe(value: LanguageKeySwipe) =
+        editPrefs { it[LANGUAGE_KEY_SWIPE] = value.name }
+
     suspend fun setGlobeTypingGuardMs(value: Int) =
         editPrefs { it[GLOBE_TYPING_GUARD_MS] = value.coerceIn(GlobeTypingGuardMsRange) }
 
@@ -28022,6 +28052,12 @@ class SettingsRepository(private val context: Context) {
             .filter { ScriptRegistry[it.script].composer == ComposerType.INDIC_CLUSTER }
             .mapTo(mutableSetOf()) { it.id }
     }
+
+    suspend fun setPinyinEnhancedDecoding(value: Boolean) =
+        editPrefs { it[PINYIN_ENHANCED_DECODING] = value }
+
+    suspend fun setPinyinGroupedCandidates(value: Boolean) =
+        editPrefs { it[PINYIN_GROUPED_CANDIDATES] = value }
 
     suspend fun setPinyinJianpin(value: Boolean) =
         editPrefs { it[PINYIN_JIANPIN] = value }
