@@ -105,6 +105,38 @@ public class HostIntegrationProbe {
         check(cut==3,"Glide prefix consumed " + cut);
         check(PinyinComposer.INSTANCE.remainderForChoice("nho",index,cut,null).equals("hao"),"Glide prefix tail lost");
         PinyinComposer.INSTANCE.clearGlideStrokes();
+        // Verify two-cursor progressive syllable locking and composing preview parts.
+        PinyinComposer.INSTANCE.clearLockedSyllables();
+        var s1Reads = PinyinComposer.INSTANCE.readings("liqnbijiaoda");
+        check(!s1Reads.isEmpty() && s1Reads.get(0).equals("lian"), "Expected syllable #1 lian: " + s1Reads);
+        String afterLock1 = PinyinComposer.INSTANCE.pickReading("liqnbijiaoda", "lian");
+        check("lian'bijiaoda".equals(afterLock1), "Expected lian'bijiaoda, got " + afterLock1);
+        check(PinyinComposer.INSTANCE.getLockedSyllableCount() == 1, "Expected lockedCount=1");
+        var parts1 = PinyinComposer.INSTANCE.previewParts(afterLock1);
+        check("lian".equals(parts1.getFirst()) && !parts1.getSecond().isEmpty(), "Unexpected previewParts1: " + parts1);
+        var s2Reads = PinyinComposer.INSTANCE.readings(afterLock1);
+        check(!s2Reads.isEmpty() && s2Reads.get(0).equals("bi"), "Expected syllable #2 bi: " + s2Reads);
+        String afterLock2 = PinyinComposer.INSTANCE.pickReading(afterLock1, "bi");
+        check("lian'bi'jiaoda".equals(afterLock2), "Expected lian'bi'jiaoda, got " + afterLock2);
+        check(PinyinComposer.INSTANCE.getLockedSyllableCount() == 2, "Expected lockedCount=2");
+        var s3Reads = PinyinComposer.INSTANCE.readings(afterLock2);
+        check(!s3Reads.isEmpty() && s3Reads.get(0).equals("jiao"), "Expected syllable #3 jiao: " + s3Reads);
+        var lockedCands = PinyinComposer.INSTANCE.candidates(afterLock2, expLimit);
+        check(!lockedCands.isEmpty() && "脸比较大".equals(lockedCands.get(0)), "Expected 脸比较大 under locked lian'bi: " + lockedCands.stream().limit(5).toList());
+        check(lockedCands.contains("连") && lockedCands.contains("练"), "Expected unconverted syllable #1 single chars under locked lian'bi");
+        String unlockedBack = PinyinComposer.INSTANCE.unlockLastSyllable();
+        check("lian'bijiaoda".equals(unlockedBack) && PinyinComposer.INSTANCE.getLockedSyllableCount() == 1, "Unlock failed: " + unlockedBack);
+        // Re-lock bi, then simulate committing 练 (consumes lian' = 5 chars) -> bi remains locked!
+        String relocked = PinyinComposer.INSTANCE.pickReading(unlockedBack, "bi");
+        int lianPickIdx = PinyinComposer.INSTANCE.candidates(relocked, expLimit).indexOf("练");
+        check(lianPickIdx >= 0, "Missing 练 under relocked");
+        int lianPickCut = PinyinComposer.INSTANCE.consumedForIndex(relocked, lianPickIdx);
+        String restAfterPick = PinyinComposer.INSTANCE.remainderForChoice(relocked, lianPickIdx, lianPickCut, "练");
+        PinyinComposer.INSTANCE.consumeLockedPrefix(lianPickCut, restAfterPick);
+        check(PinyinComposer.INSTANCE.getLockedSyllableCount() == 1, "Expected bi still locked after committing 练, got " + PinyinComposer.INSTANCE.getLockedSyllableCount());
+        var nextCands = PinyinComposer.INSTANCE.candidates(restAfterPick, expLimit);
+        check(!nextCands.isEmpty() && nextCands.get(0).equals("比较大"), "Expected 比较大 after committing 练: " + nextCands.stream().limit(5).toList());
+        PinyinComposer.INSTANCE.clearLockedSyllables();
         check(PinyinComposer.INSTANCE.candidates("",20).isEmpty(),"Empty input");
         check(!PinyinComposer.INSTANCE.candidates("niha",20).isEmpty(),"Backspace");
         first("nihao","你好");

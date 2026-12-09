@@ -4542,14 +4542,17 @@ private fun TopBar(
     onEmojiRowShown: () -> Unit = {},
     /** Downward flick on the strip: dismiss the keyboard (opt-in). */
     onSwipeDownHide: () -> Unit = {},
+    onUnlockReading: () -> Unit = {},
 ) {
     // The strip is what typing changes: this is where the live fields come in.
     val state = withLiveTyping(barState)
     LaunchedEffect(state.composingPreview) { candidatePanel.resetForReading(state.composingPreview) }
-    if (state.panel == PanelMode.CANDIDATES && state.settings.suggestionStrip.pinCandidateRow) {
-        CandidatePanelHeader(state, candidatePanel, onCandidate, onCandidatesExpand, suggestionHold.onCandidateAdjust)
-        return
-    }
+    Column(Modifier.fillMaxWidth()) {
+        PinyinComposingPreviewBar(state, onUnlockReading)
+        if (state.panel == PanelMode.CANDIDATES && state.settings.suggestionStrip.pinCandidateRow) {
+            CandidatePanelHeader(state, candidatePanel, onCandidate, onCandidatesExpand, suggestionHold.onCandidateAdjust)
+            return@Column
+        }
     // "Show the toolbar instead" while suggestions are up; resets once the
     // suggestions go away so the bar returns to candidates next time.
     var toolbarOverride by remember { mutableStateOf(false) }
@@ -5444,6 +5447,7 @@ private fun TopBar(
             }
         }
         StripMicChip(state, atEnd = true, onVoiceToggle, onVoiceAction)
+    }
     }
     }
     }
@@ -6490,7 +6494,9 @@ private fun RowScope.StripWords(
     // The Chinese reading, when it is kept out of the field (#973). It decides
     // the branch too: a reading with no candidates yet keeps the strip's
     // previous list, and with it a stale [HeldCandidates.conversion].
-    val readingOnStrip = if (state.readingInKeyboard()) state.composingPreview else ""
+    val readingOnStrip = if (state.readingInKeyboard() && !(state.composer === PinyinComposer && PinyinComposer.fullPinyin)) {
+        state.composingPreview
+    } else ""
     if (shownInlineEmoji) {
         // A ":tada" buffer: emoji, in the emoji font, as many as fit
         // the scroll rather than the three slots words get.
@@ -8047,8 +8053,9 @@ private fun CandidateGridPanel(
     panel: CandidatePanelState,
     onCandidate: (String, Int) -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit = { _, _, _ -> },
+    onPickReading: (String) -> Unit = {},
 ) {
-    CandidatePanelBody(state, panel) { visible ->
+    CandidatePanelBody(state, panel, onPickReading = onPickReading) { visible ->
         CandidateGridContent(state, visible, onCandidate, onAdjust)
     }
 }
@@ -17861,6 +17868,7 @@ private fun KeyboardBody(
                                         onOtpDismiss = onOtpDismiss,
                                         onEmojiRowShown = onEmojiRowShown,
                                         onSwipeDownHide = onHideKeyboard,
+                                        onUnlockReading = { onKey(Key(label = "", output = "", action = KeyAction.ReadingColumn)) },
                                     ) }
                                 }
                                 // At the start of the strip, when the recent
@@ -18334,7 +18342,13 @@ private fun KeyboardBody(
                 )
                 PanelMode.SOUND_HAPTICS -> SoundHapticsPanel(state, onSoundHaptic, onOpenRoute)
                 PanelMode.NUMPAD -> NumpadPanelHost(state, panelCallbacks)
-                PanelMode.CANDIDATES -> CandidateGridPanel(state, candidatePanel, onCandidate, suggestionHold.onCandidateAdjust)
+                PanelMode.CANDIDATES -> CandidateGridPanel(
+                    state,
+                    candidatePanel,
+                    onCandidate,
+                    suggestionHold.onCandidateAdjust,
+                    onPickReading = { onKey(Key(label = it, output = it, action = KeyAction.ReadingColumn)) },
+                )
                 PanelMode.HANDWRITING -> HandwritingPanelHost(
                     state, panelCallbacks,
                     onStroke = onHandwritingStroke,

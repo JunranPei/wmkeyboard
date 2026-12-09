@@ -29,4 +29,8 @@ class RankCache<T> {
         entry = Entry(buffer, generation, value)
         return value
     }
+
+    fun clear() {
+        entry = null
+    }
 }

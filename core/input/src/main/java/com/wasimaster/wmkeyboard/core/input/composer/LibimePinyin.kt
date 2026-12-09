@@ -47,11 +47,16 @@ object LibimePinyin {
     /** Boundaries map a corrected spelling back to the original keys. */
     internal data class Spelling(val text: String, val offsets: IntArray, val penalty: Double = 0.0)
 
-    internal fun spellings(buffer: String, strokes: List<PinyinGlide.Stroke>, repairs: List<PinyinGlide.Stroke>): List<Spelling> {
+    internal fun spellings(
+        buffer: String,
+        strokes: List<PinyinGlide.Stroke>,
+        repairs: List<PinyinGlide.Stroke>,
+        lockedPrefixEnd: Int = 0,
+    ): List<Spelling> {
         val raw = Spelling(buffer, IntArray(buffer.length + 1) { it })
         var paths = listOf(raw)
         val activeStrokes = ArrayList<PinyinGlide.Stroke>()
-        for (stroke in strokes.filter { it.matches(buffer) }.sortedByDescending { it.start }) {
+        for (stroke in strokes.filter { it.start >= lockedPrefixEnd && it.matches(buffer) }.sortedByDescending { it.start }) {
             if (activeStrokes.none { it.start < stroke.end && stroke.start < it.end }) activeStrokes.add(stroke)
         }
         // Process right to left so earlier offsets remain anchored to original input.
@@ -66,8 +71,12 @@ object LibimePinyin {
             }
             paths = expanded.distinctBy { it.text }.sortedByDescending { it.penalty }.take(16)
         }
-        // Repairs compete independently with literal input and trajectory alternatives.
-        val fixes = repairs.filter { it.matches(buffer) && activeStrokes.none { stroke -> stroke.start < it.end && it.start < stroke.end } }
+        // Repairs compete independently with literal input and trajectory alternatives,
+        // never mutating already-locked syllables before lockedPrefixEnd.
+        val fixes = repairs.filter {
+            it.start >= lockedPrefixEnd && it.matches(buffer) &&
+                activeStrokes.none { stroke -> stroke.start < it.end && it.start < stroke.end }
+        }
             .flatMap { stroke -> paths.flatMap { path ->
                 val start = path.offsets.indexOfLast { it == stroke.start }
                 val end = path.offsets.indexOfLast { it == stroke.end }
@@ -101,25 +110,47 @@ object LibimePinyin {
         }
     }
 
+    private fun matchesLockedPrefix(reading: String, lockedSyllables: List<String>): Boolean {
+        if (lockedSyllables.isEmpty()) return true
+        val full = lockedSyllables.joinToString("")
+        if (reading.startsWith(full)) return true
+        var prefix = ""
+        for (syl in lockedSyllables) {
+            prefix += syl
+            if (reading == prefix) return true
+        }
+        return false
+    }
+
     @Synchronized
-    internal fun decode(buffer: String, context: String?, strokes: List<PinyinGlide.Stroke>, repairs: List<PinyinGlide.Stroke>, limit: Int): List<Lattice.Cand>? {
+    internal fun decode(
+        buffer: String,
+        context: String?,
+        strokes: List<PinyinGlide.Stroke>,
+        repairs: List<PinyinGlide.Stroke>,
+        limit: Int,
+        lockedPrefixEnd: Int = 0,
+        lockedSyllables: List<String> = emptyList(),
+    ): List<Lattice.Cand>? {
         if (!available || buffer.isEmpty() || buffer.length > 144 || buffer.any { it !in 'a'..'z' && it != '\'' }) return null
         return try {
             val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
             class Entry(val cand: Lattice.Cand, val pathRank: Int, val pathPenalty: Double, val itemRank: Int)
             val entries = ArrayList<Entry>()
-            val paths = spellings(buffer, strokes, repairs)
+            val paths = spellings(buffer, strokes, repairs, lockedPrefixEnd)
             for ((pathRank, path) in paths.withIndex()) {
                 val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), fuzzyFlags())
                 for (index in fields.indices step 4) {
                     val end = fields[index + 1].toInt().coerceIn(0, path.text.length)
                     val consumed = path.offsets[end]
                     if (consumed == 0) continue
+                    val reading = fields[index + 2].replace("'", "")
+                    if (!matchesLockedPrefix(reading, lockedSyllables)) continue
                     val cand = Lattice.Cand(
                         fields[index],
                         consumed,
                         fields[index + 3].toDouble() * ln(10.0) + path.penalty,
-                        fields[index + 2].replace("'", ""),
+                        reading,
                         path.text != buffer,
                         if (path.text != buffer) path.text.substring(end) else null,
                     )

@@ -540,6 +540,7 @@
     <string name="ime_candidates_more_desc">更多候选词</string>
     <string name="ime_pinyin_candidates_all">全部</string>
     <string name="ime_pinyin_candidates_single">单字</string>
+    <string name="ime_pinyin_candidates_undo">撤销</string>
     <string name="ime_capture_focus_app_hint">正在应用中输入。点击此处进行输入</string>
     <string name="ime_capture_focus_to_app_desc">改为在应用中输入</string>
     <string name="ime_capture_focus_to_field_desc">再次在此框中输入</string>

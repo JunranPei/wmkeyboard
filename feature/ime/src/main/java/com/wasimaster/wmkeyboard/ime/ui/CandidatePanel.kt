@@ -1,11 +1,11 @@
 package com.wasimaster.wmkeyboard.ime.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -38,7 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,12 +50,74 @@ import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.ArrowB
 import com.wasimaster.wmkeyboard.core.input.composer.CandidateAdjustment
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinComposer
 import com.wasimaster.wmkeyboard.ime.KeyboardUiState
-import com.wasimaster.wmkeyboard.ime.PanelMode
-import com.wasimaster.wmkeyboard.ime.readingInKeyboard
 import com.wasimaster.wmkeyboard.ime.R
 
-private val CandidateRailWidth = 48.dp
+private val CandidateRailWidth = 52.dp
 private const val GROUP_LEADING_PHRASES = 4
+
+/**
+ * Compact composing-syllable preview bar rendered directly above the candidate strip
+ * (similar to Gboard / Samsung Keyboard) so the user always sees segmented Pinyin syllables,
+ * with locked syllables highlighted separately from unlocked ones.
+ */
+@Composable
+internal fun PinyinComposingPreviewBar(
+    state: KeyboardUiState,
+    onUnlockReading: () -> Unit,
+) {
+    if (state.composer !== PinyinComposer || !PinyinComposer.fullPinyin) return
+    val fallback = state.composingPreview
+    if (fallback.isEmpty()) return
+    val locked = state.composingLockedPrefix
+    val unlocked = state.composingUnlockedSuffix
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val label = buildAnnotatedString {
+        if (locked.isNotEmpty()) {
+            withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
+                append(locked)
+            }
+            if (unlocked.isNotEmpty()) {
+                withStyle(SpanStyle(color = mutedColor)) {
+                    append('\'')
+                    append(unlocked)
+                }
+            }
+        } else {
+            withStyle(SpanStyle(color = mutedColor)) {
+                append(unlocked.ifEmpty { fallback })
+            }
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(24.dp)
+            .then(
+                if (state.lockedSyllableCount > 0) Modifier.clickable(onClick = onUnlockReading)
+                else Modifier,
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.StartEllipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (state.lockedSyllableCount > 0) {
+            Text(
+                text = " ↩",
+                color = primaryColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
 
 /** Shared by the normal strip, its pinned expanded row and the remaining grid. */
 internal class CandidatePanelState {
@@ -71,18 +137,19 @@ internal class CandidatePanelState {
     fun resetForReading(value: String) {
         if (buffer == value) return
         buffer = value
-        reading = null
         singleOnly = false
     }
 
-    var reading by mutableStateOf<String?>(null)
     var singleOnly by mutableStateOf(false)
     var firstRowCount by mutableIntStateOf(0)
 
-    fun groups(state: KeyboardUiState): List<String> {
-        if (!state.settings.cjk.pinyinGroupedCandidates || state.composer !== PinyinComposer ||
-            !PinyinComposer.fullPinyin || state.expandedCandidateReadings.size != state.expandedCandidates.size
-        ) return emptyList()
+    fun railSyllables(state: KeyboardUiState): List<String> {
+        if (!state.settings.cjk.pinyinGroupedCandidates || state.composer !== PinyinComposer || !PinyinComposer.fullPinyin) {
+            return emptyList()
+        }
+        if (state.conversionReadings.isNotEmpty()) return state.conversionReadings
+        if (state.lockedSyllableCount > 0) return emptyList()
+        if (state.expandedCandidateReadings.size != state.expandedCandidates.size) return emptyList()
         val present = state.expandedCandidateReadings.filterNotNull().distinct()
         if (present.isEmpty()) return emptyList()
         val presentSet = present.toHashSet()
@@ -90,33 +157,37 @@ internal class CandidatePanelState {
         return if (ordered.size == present.size) ordered else (ordered + present).distinct()
     }
 
+    /**
+     * Right-side candidates for the next unconverted syllable (constrained by all locked syllables):
+     * top few high-probability phrases followed by the full single-character list for that syllable.
+     */
     fun indices(state: KeyboardUiState): List<Int> {
-        val groups = groups(state)
-        if (groups.isEmpty()) return state.expandedCandidates.indices.toList()
-        val selected = reading?.takeIf { it in groups }
-        if (selected != null) {
-            val singles = ArrayList<Int>()
-            val phrases = ArrayList<Int>()
-            val seen = HashSet<String>()
-            for (index in state.expandedCandidates.indices) {
-                if (state.expandedCandidateReadings[index] != selected) continue
-                val text = state.expandedCandidates[index]
-                if (!seen.add(text)) continue
-                if (text.codePointCount(0, text.length) == 1) singles.add(index)
-                else if (!singleOnly) phrases.add(index)
-            }
-            return if (singleOnly) singles else phrases.take(GROUP_LEADING_PHRASES) + singles + phrases.drop(GROUP_LEADING_PHRASES)
-        }
+        val grouped = state.settings.cjk.pinyinGroupedCandidates && state.composer === PinyinComposer &&
+            PinyinComposer.fullPinyin && state.expandedCandidateReadings.size == state.expandedCandidates.size
+        if (!grouped) return state.expandedCandidates.indices.toList()
+        val targetSyllable = state.composingLockedPrefix.substringBefore('\'').takeIf { it.isNotEmpty() }
+            ?: state.expandedCandidateGroups.firstOrNull()
+            ?: state.expandedCandidateReadings.firstOrNull { it != null }
+        val phrases = ArrayList<Int>()
+        val targetSingles = ArrayList<Int>()
+        val otherSingles = ArrayList<Int>()
         val seen = HashSet<String>()
-        val result = ArrayList<Int>()
         for (index in state.expandedCandidates.indices) {
             val text = state.expandedCandidates[index]
-            if (singleOnly) {
-                if (state.expandedCandidateReadings[index] == null || text.codePointCount(0, text.length) != 1) continue
+            val reading = state.expandedCandidateReadings[index]
+            if (!seen.add(text)) continue
+            val isSingle = text.codePointCount(0, text.length) == 1
+            if (isSingle) {
+                if (reading == null) continue
+                if (targetSyllable == null || reading == targetSyllable) targetSingles.add(index)
+                else otherSingles.add(index)
+            } else if (!singleOnly) {
+                phrases.add(index)
             }
-            if (seen.add(text)) result.add(index)
         }
-        return result
+        val singles = if (targetSingles.isNotEmpty()) targetSingles else otherSingles
+        if (singleOnly) return singles
+        return phrases.take(GROUP_LEADING_PHRASES) + singles + phrases.drop(GROUP_LEADING_PHRASES)
     }
 }
 
@@ -168,10 +239,10 @@ internal fun CandidatePanelHeader(
                 enabled = true,
                 alpha = { 1f },
                 textScale = state.settings.suggestionStrip.textScaleFor(state.language.id),
-                hints = if (panel.reading == null && !panel.singleOnly) suggestionHintPlan(state) else null,
+                hints = if (!panel.singleOnly) suggestionHintPlan(state) else null,
                 highlighted = indices.indexOf(state.candidateCursor),
                 adjustable = state.composer.isConversion && state.composer.adjustsChoices,
-                reading = if (state.readingInKeyboard()) state.composingPreview else "",
+                reading = "",
                 room = stripRoom(state),
                 onCandidate = { text, index -> onCandidate(text, indices[index]) },
                 onExpand = onClose,
@@ -182,30 +253,41 @@ internal fun CandidatePanelHeader(
     }
 }
 
-/** All lower rows, optionally narrowed by the independent Pinyin reading rail. */
+/**
+ * All lower rows, with the progressive syllable-locking rail on the left:
+ * tapping a syllable locks it and advances the left rail to the next unlocked syllable,
+ * while the right grid always offers candidates starting from the next unconverted syllable.
+ */
 @Composable
 internal fun CandidatePanelBody(
     state: KeyboardUiState,
     panel: CandidatePanelState,
+    onPickReading: (String) -> Unit = {},
     content: @Composable (List<Int>) -> Unit,
 ) {
-    val groups = panel.groups(state)
+    val syllables = panel.railSyllables(state)
+    val showRail = state.settings.cjk.pinyinGroupedCandidates && state.composer === PinyinComposer &&
+        PinyinComposer.fullPinyin && (syllables.isNotEmpty() || state.lockedSyllableCount > 0)
     val pinned = state.settings.suggestionStrip.pinCandidateRow
     val indices = panel.indices(state).drop(if (pinned) panel.firstRowCount else 0)
-    if (groups.isEmpty() && !pinned) {
+    if (!showRail && !pinned) {
         content(indices)
         return
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth().height(keyRowsHeight(state))) {
-            if (groups.isNotEmpty()) {
+            if (showRail) {
                 Column(Modifier.width(CandidateRailWidth).fillMaxHeight().padding(horizontal = 3.dp)) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        CandidateReadingFilter(stringResource(R.string.ime_pinyin_candidates_all), panel.reading !in groups) {
-                            panel.reading = null
+                        if (state.lockedSyllableCount > 0) {
+                            CandidateReadingFilter(stringResource(R.string.ime_pinyin_candidates_undo), selected = true) {
+                                onPickReading("")
+                            }
                         }
-                        groups.forEach { syllable ->
-                            CandidateReadingFilter(syllable, panel.reading == syllable) { panel.reading = syllable }
+                        syllables.forEach { syllable ->
+                            CandidateReadingFilter(syllable, selected = false) {
+                                onPickReading(syllable)
+                            }
                         }
                     }
                     CandidateReadingFilter(stringResource(R.string.ime_pinyin_candidates_single), panel.singleOnly) {
@@ -218,7 +300,7 @@ internal fun CandidatePanelBody(
                 Box(Modifier.width(CandidateRailWidth).fillMaxHeight())
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
-                key(panel.reading, panel.singleOnly) { content(indices) }
+                key(state.lockedSyllableCount, state.composingLockedPrefix, panel.singleOnly) { content(indices) }
             }
         }
     }

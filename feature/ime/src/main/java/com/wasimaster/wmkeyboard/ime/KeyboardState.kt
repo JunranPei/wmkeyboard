@@ -4168,6 +4168,12 @@ data class KeyboardUiState(
     val expandedCandidateReadings: List<String?> = emptyList(),
     /** Leading Pinyin syllable groups ordered by decoding probability descending. */
     val expandedCandidateGroups: List<String> = emptyList(),
+    /** Locked Pinyin syllable prefix shown highlighted in the composing preview bar. */
+    val composingLockedPrefix: String = "",
+    /** Remaining unlocked Pinyin syllables shown in the composing preview bar. */
+    val composingUnlockedSuffix: String = "",
+    /** Number of syllables currently locked by the left syllable rail. */
+    val lockedSyllableCount: Int = 0,
     /**
      * The words the swipe-up popup offers over the strip, while a swipe up
      * holds it open (see [com.wasimaster.wmkeyboard.core.settings.SuggestionStripSettings.swipeUpForMore]).

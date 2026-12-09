@@ -128,6 +128,7 @@
     <string name="ime_candidates_more_desc">More candidates</string>
     <string name="ime_pinyin_candidates_all">All</string>
     <string name="ime_pinyin_candidates_single">Single</string>
+    <string name="ime_pinyin_candidates_undo">Undo</string>
     <string name="ime_emoji_panel_open_desc">Open the emoji panel</string>
     <string name="ime_symbol_set_switch_desc">Switch the symbol set</string>
     <!-- Menu item on a held entry of the symbol row: takes that entry out of

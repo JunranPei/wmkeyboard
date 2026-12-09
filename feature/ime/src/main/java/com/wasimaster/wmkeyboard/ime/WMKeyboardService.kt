@@ -2443,6 +2443,7 @@ open class WMKeyboardService : InputMethodService() {
             revisionFragment = ""
             field = value
             PinyinComposer.clearGlideStrokes()
+            PinyinComposer.clearLockedSyllables()
             dropSpacebarCorrection()
             // After the line above, which still composes the word that ends.
             VietnameseConfig.resumedToneStyle = null
@@ -2749,6 +2750,7 @@ open class WMKeyboardService : InputMethodService() {
         if (composing.isEmpty()) {
             // Nor is anything known yet about the text around a new word.
             PinyinComposer.clearGlideStrokes()
+            PinyinComposer.clearLockedSyllables()
             addressWord = null
             addressFreeWord = null
             cleanStartWord = null
@@ -2769,6 +2771,7 @@ open class WMKeyboardService : InputMethodService() {
         val caret = readingCaret
         if (caret in 0 until composing.length) {
             PinyinComposer.clearGlideStrokes()
+            PinyinComposer.clearLockedSyllables()
             // Into the middle of a reading (#960). The per-key frames are for
             // a word typed left to right, which this one no longer is.
             composing.insert(caret, text)
@@ -25348,7 +25351,28 @@ open class WMKeyboardService : InputMethodService() {
         } else {
             readingCaret = -1
         }
-        _uiState.update { it.copy(composingPreview = preview) }
+        val (lockedPart, unlockedPart) = if (
+            _uiState.value.composer === PinyinComposer && PinyinComposer.fullPinyin && composing.isNotEmpty()
+        ) {
+            PinyinComposer.previewParts(composing.toString())
+        } else {
+            "" to ""
+        }
+        val lockedCount = if (
+            _uiState.value.composer === PinyinComposer && PinyinComposer.fullPinyin && composing.isNotEmpty()
+        ) {
+            PinyinComposer.lockedSyllableCount
+        } else {
+            0
+        }
+        _uiState.update {
+            it.copy(
+                composingPreview = preview,
+                composingLockedPrefix = lockedPart,
+                composingUnlockedSuffix = unlockedPart,
+                lockedSyllableCount = lockedCount,
+            )
+        }
         publishComposingRoman()
         publishKanaVariantReady()
     }
@@ -28655,6 +28679,7 @@ open class WMKeyboardService : InputMethodService() {
         // Conversion can replace the rest of a stroke by another reading.
         // Re-anchoring later strokes is sufficient; their paths are intact.
         PinyinComposer.consumeGlidePrefix(consumed, rest.length - literalRest.length)
+        PinyinComposer.consumeLockedPrefix(consumed, rest)
         composing.replace(0, composing.length, rest)
         composingKeys.clear()
         composingHints.clear()
@@ -28675,6 +28700,9 @@ open class WMKeyboardService : InputMethodService() {
             it.copy(
                 octopus = board,
                 composingPreview = "",
+                composingLockedPrefix = "",
+                composingUnlockedSuffix = "",
+                lockedSyllableCount = 0,
                 suggestions = predicted.ifEmpty { nextWords },
                 conversionReadings = emptyList(),
                 emojiSuggestions = nextEmojis,
@@ -28909,11 +28937,10 @@ open class WMKeyboardService : InputMethodService() {
      * and [reading] no longer fits it.
      */
     private fun pickConversionReading(reading: String) {
-        if (reading.isEmpty()) return
         val state = _uiState.value
         val target = state.captureTarget()
         if (target != null) {
-            if (!composesInCapture(state.composer)) return
+            if (reading.isEmpty() || !composesInCapture(state.composer)) return
             val before = state.captureCaretText() ?: return
             val run = liveCaptureComposition(state, before) ?: return
             val picked = state.composer.pickReading(run.keys, reading) ?: return
@@ -28922,7 +28949,11 @@ open class WMKeyboardService : InputMethodService() {
         }
         val ic = currentInputConnection ?: return
         if (composing.isEmpty()) return
-        val picked = state.composer.pickReading(composing.toString(), reading) ?: return
+        val picked = if (reading.isEmpty()) {
+            if (state.composer === PinyinComposer) PinyinComposer.unlockLastSyllable() else null
+        } else {
+            state.composer.pickReading(composing.toString(), reading)
+        } ?: return
         // A different length, so the per-key twins no longer line up with the
         // buffer; they go the way they go for any re-spelled buffer.
         composing.replace(0, composing.length, picked)
@@ -34901,6 +34932,16 @@ open class WMKeyboardService : InputMethodService() {
                 shortcuts = conversionShortcuts(state, typed),
             )
             conversionExtras = extras
+            val previewParts = if (composer === PinyinComposer && PinyinComposer.fullPinyin && typed.isNotEmpty()) {
+                PinyinComposer.previewParts(typed)
+            } else {
+                "" to ""
+            }
+            val lockedNow = if (composer === PinyinComposer && PinyinComposer.fullPinyin && typed.isNotEmpty()) {
+                PinyinComposer.lockedSyllableCount
+            } else {
+                0
+            }
             _uiState.update {
                 it.copy(
                     suggestions = extras.into(cands),
@@ -34909,6 +34950,9 @@ open class WMKeyboardService : InputMethodService() {
                     expandedCandidates = extras.into(expanded),
                     expandedCandidateReadings = extras.readingsInto(gridReadings),
                     expandedCandidateGroups = gridGroups,
+                    composingLockedPrefix = previewParts.first,
+                    composingUnlockedSuffix = previewParts.second,
+                    lockedSyllableCount = lockedNow,
                     emojiSuggestions = emoji.map { e -> e.first },
                     punctuationSuggestions = emptyList(),
                     inlineEmoji = false,
@@ -36852,6 +36896,9 @@ open class WMKeyboardService : InputMethodService() {
         val groups = if (state.composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
             PinyinComposer.candidateInitialGroups(typed, limit)
         } else emptyList()
+        val conversionSyllables = if (state.composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
+            PinyinComposer.readings(typed)
+        } else state.conversionReadings
         val extras = conversionExtras?.takeIf { e -> e.typed == typed }
         _uiState.update {
             it.copy(
@@ -36861,6 +36908,7 @@ open class WMKeyboardService : InputMethodService() {
                 expandedCandidates = extras?.into(grid) ?: grid,
                 expandedCandidateReadings = extras?.readingsInto(readings) ?: readings,
                 expandedCandidateGroups = groups,
+                conversionReadings = conversionSyllables,
             )
         }
         if (deferred) refreshConversionCandidates(_uiState.value)

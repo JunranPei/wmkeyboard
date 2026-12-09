@@ -161,8 +161,63 @@ object PinyinComposer : Composer {
             return composeBuffer(buffer.substring(0, cut)) + " " + strokes
         }
         val table = doublePinyinTable()
-        return if (table != null) DoublePinyin.translate(buffer.lowercase(), table, PinyinSyllables.valid)
-        else buffer.lowercase()
+        if (table != null) return DoublePinyin.translate(buffer.lowercase(), table, PinyinSyllables.valid)
+        val lower = buffer.lowercase()
+        if (lower.isEmpty() || (CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(lower))) return lower
+        val (locked, unlocked) = previewParts(lower)
+        return when {
+            locked.isEmpty() -> unlocked.ifEmpty { lower }
+            unlocked.isEmpty() -> locked
+            else -> "$locked'$unlocked"
+        }
+    }
+
+    /**
+     * Splits the current composing buffer into (lockedSyllablesPreview, unlockedSyllablesPreview)
+     * with `'` syllable boundaries so the composing preview bar can highlight locked syllables
+     * separately from the remaining decoded syllables.
+     */
+    fun previewParts(buffer: String): Pair<String, String> {
+        val lower = buffer.lowercase()
+        if (lower.isEmpty() || !fullPinyin) return "" to lower
+        if (CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(lower)) return "" to lower
+        val cut = lower.indexOf(STROKE_MARK)
+        val raw = if (cut >= 0) lower.substring(0, cut) else lower
+        syncLockedState(raw)
+        val locked = lockedSyllablesOf(raw)
+        val lockedText = locked.joinToString("'")
+        val tail = raw.substring(lockedPrefixEnd).trimStart('\'')
+        if (tail.isEmpty()) return lockedText to ""
+        // Prefer the top-1 decoded candidate's reading for the unlocked tail so typos/glides
+        // preview as clean segmented syllables (e.g. liqnbijiaoda -> lian'bi'jiao'da).
+        val topReading = ranked(raw, expanded = false).firstOrNull { !it.special }?.reading.orEmpty()
+        val lockedJoined = locked.joinToString("")
+        val tailReading = if (lockedJoined.isNotEmpty() && topReading.startsWith(lockedJoined)) {
+            topReading.substring(lockedJoined.length)
+        } else if (lockedJoined.isEmpty()) {
+            topReading
+        } else {
+            ""
+        }
+        val segmentedTail = segmentForPreview(tailReading.ifEmpty { tail })
+        return lockedText to segmentedTail
+    }
+
+    private fun segmentForPreview(text: String): String {
+        if (text.isEmpty()) return ""
+        val parts = text.split('\'').filter { it.isNotEmpty() }
+        val out = ArrayList<String>()
+        val valid = PinyinSyllables.valid
+        for (part in parts) {
+            val segs = PinyinSyllables.segment(part, valid)
+            var covered = 0
+            for (seg in segs) {
+                out.add(seg.syllable)
+                covered += seg.inputLen
+            }
+            if (covered < part.length) out.add(part.substring(covered))
+        }
+        return if (out.isEmpty()) text else out.joinToString("'")
     }
 
     /**
@@ -250,6 +305,95 @@ object PinyinComposer : Composer {
         return ranked(buffer.lowercase(), expanded = limit > GLIDE_STRIP_LIMIT).take(limit).map { candidate ->
             initialSyllableOf(candidate, singleCharacters)
         }
+    }
+
+    /** Leading syllables for the first UNLOCKED syllable of [buffer], ordered by probability descending. */
+    override fun readings(buffer: String): List<String> {
+        if (!fullPinyin || buffer.isEmpty()) return emptyList()
+        val lower = buffer.lowercase()
+        if (STROKE_MARK in lower || (CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(lower))) return emptyList()
+        syncLockedState(lower)
+        if (lockedPrefixEnd >= lower.length) return emptyList()
+        if (lockedCount == 0) {
+            return candidateInitialGroups(lower, LOOKUP_LIMIT)
+        }
+        val tail = lower.substring(lockedPrefixEnd).trimStart('\'')
+        if (tail.isEmpty()) return emptyList()
+        val offset = lower.length - tail.length
+        val shiftedStrokes = if (enhancedDecoding) {
+            glideStrokes.filter { it.start >= offset }.map { it.copy(start = it.start - offset) }.filter { it.matches(tail) }
+        } else emptyList()
+        val shiftedTaps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == lower }?.penalties
+            ?.filterKeys { it >= offset }?.mapKeys { (k, _) -> k - offset }.orEmpty()
+        val tailRanked = rank(tail, PinyinLearning.contextWord(), shiftedStrokes, shiftedTaps, LOOKUP_LIMIT, 0, emptyList())
+        if (tailRanked.isEmpty()) return emptyList()
+        val singleCharacters = HashMap<String, Set<String>>()
+        class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
+        val ranks = LinkedHashMap<String, GroupRank>()
+        var topSyllable: String? = null
+        tailRanked.forEachIndexed { index, candidate ->
+            val syllable = initialSyllableOf(candidate, singleCharacters) ?: return@forEachIndexed
+            if (topSyllable == null && !candidate.special) topSyllable = syllable
+            val existing = ranks[syllable]
+            if (existing == null) {
+                ranks[syllable] = GroupRank(candidate.consumed, candidate.score, index)
+            } else if (candidate.consumed > existing.consumed ||
+                (candidate.consumed == existing.consumed && candidate.score > existing.score)
+            ) {
+                existing.consumed = candidate.consumed
+                existing.score = candidate.score
+            }
+        }
+        return ranks.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, GroupRank>> { it.key == topSyllable }
+                    .thenByDescending { it.value.consumed }
+                    .thenByDescending { it.value.score }
+                    .thenBy { it.value.firstIndex },
+            )
+            .map { it.key }
+    }
+
+    /**
+     * Locks [reading] as the next syllable in [buffer], advancing the syllable-lock cursor
+     * independently of Hanzi commits so the left rail advances to the following syllable while
+     * the right candidates re-decode from the next unconverted syllable under the locked prefix.
+     */
+    override fun pickReading(buffer: String, reading: String): String? {
+        if (!fullPinyin || buffer.isEmpty() || reading.isEmpty()) return null
+        val lower = buffer.lowercase()
+        val target = reading.lowercase()
+        if (target !in PinyinSyllables.valid) return null
+        syncLockedState(lower)
+        if (lockedPrefixEnd >= lower.length) return null
+        val tail = lower.substring(lockedPrefixEnd).trimStart('\'')
+        if (tail.isEmpty()) return null
+        val tailOffset = lower.length - tail.length
+        val shiftedStrokes = if (enhancedDecoding) {
+            glideStrokes.filter { it.start >= tailOffset }.map { it.copy(start = it.start - tailOffset) }.filter { it.matches(tail) }
+        } else emptyList()
+        val shiftedTaps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == lower }?.penalties
+            ?.filterKeys { it >= tailOffset }?.mapKeys { (k, _) -> k - tailOffset }.orEmpty()
+        val tailRepairs = if (enhancedDecoding) {
+            EnhancedPinyinGraph.build(tail, PinyinSyllables.valid, jianpin(), shiftedTaps, shiftedStrokes.map { it.start until it.end }) { unit, to, kind ->
+                arcsFor(unit, to, PinyinGraph.Kind.valueOf(kind.name))
+            }?.let { it.spellingRepairs + it.boundaryRepairs }.orEmpty()
+        } else emptyList()
+        val (spanLen, remainder) = leadingSpanForSyllable(tail, target, shiftedStrokes, tailRepairs)
+        lockHistory.addLast(LockSnapshot(lower, lockedCount, lockedPrefixEnd, glideStrokes))
+        if (lockHistory.size > MAX_LATTICE_UNITS) lockHistory.removeFirst()
+        val prefix = lower.substring(0, lockedPrefixEnd)
+        val rest = (remainder ?: tail.substring(spanLen.coerceIn(0, tail.length))).trimStart('\'')
+        val newLockedPrefix = if (rest.isEmpty()) prefix + target else "$prefix$target'"
+        val newBuffer = newLockedPrefix + rest
+        val consumedEnd = tailOffset + spanLen
+        val delta = newLockedPrefix.length - consumedEnd
+        glideStrokes = glideStrokes.filter { it.start >= consumedEnd }.map { it.copy(start = it.start + delta) }
+        lockedCount += 1
+        lockedPrefixEnd = newLockedPrefix.length
+        cache.clear()
+        expandedCache.clear()
+        return newBuffer
     }
 
     /** Leading syllables ordered by posterior probability over the buffer descending for the left rail. */
@@ -562,25 +706,29 @@ object PinyinComposer : Composer {
         if (cut >= 0) return filtered(buffer, cut, expanded)
         val slips = rowSlipsRead(buffer)
         if (slips != buffer) return ranked(slips, expanded)
+        syncLockedState(buffer)
+        val curLockedCount = lockedCount
+        val curLockedEnd = lockedPrefixEnd
+        val lockedSyllables = lockedSyllablesOf(buffer)
         val context = PinyinLearning.contextWord()
-        val strokes = if (enhancedDecoding) glideStrokes.filter { it.matches(buffer) } else emptyList()
+        val strokes = if (enhancedDecoding) glideStrokes.filter { it.start >= curLockedEnd && it.matches(buffer) } else emptyList()
         val taps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == buffer }
-        val key = buffer + '\u0000' + context.orEmpty() + "\u0000${taps?.version ?: 0}" +
+        val key = buffer + '\u0000' + context.orEmpty() + "\u0000${taps?.version ?: 0}\u0000$curLockedCount:$curLockedEnd" +
             if (strokes.isEmpty()) "" else "\u0000$strokes"
         val quick = cache.get(key) {
             rank(buffer, context, strokes, taps?.penalties.orEmpty(),
-                if (strokes.isNotEmpty()) GLIDE_STRIP_LIMIT else LOOKUP_LIMIT)
+                if (strokes.isNotEmpty()) GLIDE_STRIP_LIMIT else LOOKUP_LIMIT, curLockedEnd, lockedSyllables)
         }
         // A small word cap makes the live strip cheap. The expanded panel is
         // computed only on demand, with the strip's existing indices kept, and
-        // ensures every leading syllable group has a full single-character list.
+        // ensures the next unconverted syllable has a full single-character list.
         val base = if (expanded) {
             expandedCache.get(key) {
                 val wide = if (strokes.isNotEmpty()) {
-                    (quick + rank(buffer, context, strokes, taps?.penalties.orEmpty(), LOOKUP_LIMIT))
+                    (quick + rank(buffer, context, strokes, taps?.penalties.orEmpty(), LOOKUP_LIMIT, curLockedEnd, lockedSyllables))
                         .distinctBy { it.text }.take(LOOKUP_LIMIT)
                 } else quick
-                if (fullPinyin) supplementGroupSingles(buffer, context, wide, strokes, taps?.penalties.orEmpty()) else wide
+                if (fullPinyin) supplementGroupSingles(buffer, context, wide, strokes, taps?.penalties.orEmpty(), lockedSyllables) else wide
             }
         } else quick
         val extra = if (CjkConfig.pinyinShortcuts) PinyinShortcuts.expand(buffer) else emptyList()
@@ -651,6 +799,8 @@ object PinyinComposer : Composer {
         strokes: List<PinyinGlide.Stroke>,
         taps: Map<Int, Map<Char, Double>>,
         limit: Int = LOOKUP_LIMIT,
+        lockedEnd: Int = 0,
+        lockedSyllables: List<String> = emptyList(),
     ): List<Lattice.Cand>? {
         val graph: Lattice.Graph?
         val stitch: Int
@@ -691,7 +841,7 @@ object PinyinComposer : Composer {
             }
         }
         val libime = if (libimeDecoding && CjkConfig.jianpin) {
-            LibimePinyin.decode(buffer, context, strokes, libimeRepairs, limit)
+            LibimePinyin.decode(buffer, context, strokes, libimeRepairs, limit, lockedEnd, lockedSyllables)
         } else null
         if (graph == null) return libime
         val opts = Lattice.Opts(
@@ -705,7 +855,7 @@ object PinyinComposer : Composer {
             // reading group even when it ranks below the clean interpretation.
             correctionMargin = if (fullPinyin && strokes.isNotEmpty()) PinyinGlide.MAX_SCORE_GAP else ln(10.0),
         )
-        val legacy = if (CjkDictionaries.pinyin.isEmpty) emptyList() else Lattice.decode(
+        val rawLegacy = if (CjkDictionaries.pinyin.isEmpty) emptyList() else Lattice.decode(
             graph,
             CjkDictionaries.pinyin,
             CjkDictionaries.pinyinNgrams,
@@ -714,15 +864,34 @@ object PinyinComposer : Composer {
             Lattice.UserScope.ALL,
             context,
         )
+        val legacy = if (lockedSyllables.isEmpty()) rawLegacy else rawLegacy.filter { matchesLocked(it.reading, lockedSyllables) }
         return if (libime.isNullOrEmpty()) legacy else (libime + legacy).distinctBy { it.text }
     }
 
+    private fun matchesLocked(reading: String, lockedSyllables: List<String>): Boolean {
+        if (lockedSyllables.isEmpty()) return true
+        val full = lockedSyllables.joinToString("")
+        if (reading.startsWith(full)) return true
+        var prefix = ""
+        for (syl in lockedSyllables) {
+            prefix += syl
+            if (reading == prefix) return true
+        }
+        return false
+    }
+
     private fun rank(
-        buffer: String, context: String?, strokes: List<PinyinGlide.Stroke>, taps: Map<Int, Map<Char, Double>>, limit: Int,
+        buffer: String,
+        context: String?,
+        strokes: List<PinyinGlide.Stroke>,
+        taps: Map<Int, Map<Char, Double>>,
+        limit: Int,
+        lockedEnd: Int = 0,
+        lockedSyllables: List<String> = emptyList(),
     ): List<Cand> {
         // Nothing to decode: fall back to plain prefix lookup, which cannot
         // offer a prefix commit but always answers.
-        val found = decode(buffer, context, CjkLearning.userData(NAMESPACE), strokes, taps, limit)
+        val found = decode(buffer, context, CjkLearning.userData(NAMESPACE), strokes, taps, limit, lockedEnd, lockedSyllables)
             ?: return CjkDictionaries.pinyin.candidates(buffer, limit)
                 .flatMap { word -> HanVariant.traditionalForms(word).map { Cand(it, buffer.length, buffer, word) } }
                 .distinctBy { it.text }
@@ -852,14 +1021,15 @@ object PinyinComposer : Composer {
         base: List<Cand>,
         strokes: List<PinyinGlide.Stroke>,
         taps: Map<Int, Map<Char, Double>>,
+        lockedSyllables: List<String> = emptyList(),
     ): List<Cand> {
-        if (base.isEmpty()) return base
+        if (base.isEmpty() && lockedSyllables.isEmpty()) return base
         val singleCharacters = HashMap<String, Set<String>>()
         class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
         val groupRanks = LinkedHashMap<String, GroupRank>()
         val groupSingleSpan = HashMap<String, Pair<Int, String?>>()
         val existingSingles = HashMap<String, HashSet<String>>()
-        var topSyllable: String? = null
+        var topSyllable: String? = lockedSyllables.firstOrNull()
         base.forEachIndexed { index, cand ->
             val syllable = initialSyllableOf(cand, singleCharacters) ?: return@forEachIndexed
             if (topSyllable == null && !cand.special) topSyllable = syllable
@@ -875,21 +1045,31 @@ object PinyinComposer : Composer {
                 groupSingleSpan.putIfAbsent(syllable, cand.consumed to cand.remainder)
             }
         }
+        val lockedFirst = lockedSyllables.firstOrNull()
+        if (lockedFirst != null && lockedFirst !in groupRanks) {
+            groupRanks[lockedFirst] = GroupRank(buffer.length, 0.0, 0)
+        }
         if (groupRanks.isEmpty()) return base
-        val repairs = if (enhancedDecoding) {
+        val repairs = if (enhancedDecoding && lockedSyllables.isEmpty()) {
             EnhancedPinyinGraph.build(buffer, PinyinSyllables.valid, jianpin(), taps, strokes.map { it.start until it.end }) { unit, to, kind ->
                 arcsFor(unit, to, PinyinGraph.Kind.valueOf(kind.name))
             }?.let { it.spellingRepairs + it.boundaryRepairs }.orEmpty()
         } else emptyList()
-        val orderedGroups = groupRanks.entries
-            .sortedWith(
-                compareByDescending<Map.Entry<String, GroupRank>> { it.key == topSyllable }
-                    .thenByDescending { it.value.consumed }
-                    .thenByDescending { it.value.score }
-                    .thenBy { it.value.firstIndex },
-            )
-            .take(MAX_EXPANDED_GROUPS)
-            .map { it.key }
+        // When syllables are locked, only supplement the first unconverted syllable (the locked head);
+        // otherwise supplement the top leading syllable groups.
+        val orderedGroups = if (lockedFirst != null) {
+            listOf(lockedFirst)
+        } else {
+            groupRanks.entries
+                .sortedWith(
+                    compareByDescending<Map.Entry<String, GroupRank>> { it.key == topSyllable }
+                        .thenByDescending { it.value.consumed }
+                        .thenByDescending { it.value.score }
+                        .thenBy { it.value.firstIndex },
+                )
+                .take(MAX_EXPANDED_GROUPS)
+                .map { it.key }
+        }
         val extras = ArrayList<Cand>()
         for (syllable in orderedGroups) {
             val span = groupSingleSpan[syllable] ?: leadingSpanForSyllable(buffer, syllable, strokes, repairs)
@@ -963,6 +1143,88 @@ object PinyinComposer : Composer {
     fun clearGlideStrokes() {
         glideStrokes = emptyList()
         tapEvidence = null
+    }
+
+    private data class LockSnapshot(
+        val buffer: String,
+        val lockedCount: Int,
+        val lockedPrefixEnd: Int,
+        val strokes: List<PinyinGlide.Stroke>,
+    )
+
+    @Volatile
+    private var lockedCount: Int = 0
+
+    @Volatile
+    private var lockedPrefixEnd: Int = 0
+
+    private val lockHistory = ArrayDeque<LockSnapshot>()
+
+    val lockedSyllableCount: Int get() = lockedCount
+
+    private fun syncLockedState(buffer: String) {
+        if (lockedCount <= 0) return
+        if (lockedPrefixEnd <= 0 || lockedPrefixEnd > buffer.length) {
+            clearLockedSyllables()
+            return
+        }
+        val prefix = buffer.substring(0, lockedPrefixEnd).trimEnd('\'')
+        val parts = if (prefix.isEmpty()) emptyList() else prefix.split('\'')
+        if (parts.size != lockedCount || parts.any { it.isEmpty() || it !in PinyinSyllables.valid }) {
+            clearLockedSyllables()
+        }
+    }
+
+    private fun lockedSyllablesOf(buffer: String): List<String> {
+        syncLockedState(buffer)
+        if (lockedCount <= 0) return emptyList()
+        val prefix = buffer.substring(0, lockedPrefixEnd).trimEnd('\'')
+        return if (prefix.isEmpty()) emptyList() else prefix.split('\'')
+    }
+
+    fun clearLockedSyllables() {
+        if (lockedCount != 0 || lockedPrefixEnd != 0 || lockHistory.isNotEmpty()) {
+            lockedCount = 0
+            lockedPrefixEnd = 0
+            lockHistory.clear()
+            cache.clear()
+            expandedCache.clear()
+        }
+    }
+
+    fun consumeLockedPrefix(consumed: Int, rest: String) {
+        if (lockedCount <= 0) return
+        if (consumed >= lockedPrefixEnd) {
+            clearLockedSyllables()
+            return
+        }
+        val remEnd = (lockedPrefixEnd - consumed).coerceIn(0, rest.length)
+        val rawRem = rest.substring(0, remEnd)
+        val trimmedStart = rawRem.trimStart('\'')
+        val leadingApos = rawRem.length - trimmedStart.length
+        val parts = trimmedStart.trimEnd('\'').split('\'').filter { it.isNotEmpty() }
+        if (parts.isEmpty() || parts.any { it !in PinyinSyllables.valid }) {
+            clearLockedSyllables()
+            return
+        }
+        lockedCount = parts.size
+        lockedPrefixEnd = (remEnd - leadingApos).coerceIn(0, rest.length)
+        lockHistory.clear()
+        cache.clear()
+        expandedCache.clear()
+    }
+
+    fun unlockLastSyllable(): String? {
+        val snap = lockHistory.removeLastOrNull() ?: run {
+            if (lockedCount > 0) clearLockedSyllables()
+            return null
+        }
+        lockedCount = snap.lockedCount
+        lockedPrefixEnd = snap.lockedPrefixEnd
+        glideStrokes = snap.strokes
+        cache.clear()
+        expandedCache.clear()
+        return snap.buffer
     }
 
     private data class TapEvidence(val buffer: String, val penalties: Map<Int, Map<Char, Double>>, val version: Long)
