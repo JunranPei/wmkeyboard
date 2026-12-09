@@ -46,6 +46,9 @@ object PinyinComposer : Composer {
      * fall through to "consumed the whole buffer" and swallow their text.
      */
     private const val LOOKUP_LIMIT = 128
+    private const val EXPANDED_LIMIT = 512
+    private const val MAX_EXPANDED_GROUPS = 12
+    private const val MAX_GROUP_SINGLE_CHARS = 64
     private const val GLIDE_STRIP_LIMIT = 16
 
     /** Fuzzy variants offered per syllable, beyond the one actually typed. */
@@ -215,30 +218,73 @@ object PinyinComposer : Composer {
     val fullPinyin: Boolean get() = doublePinyinTable() == null
     val enhancedDecoding: Boolean get() = fullPinyin && CjkConfig.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL
     private val libimeDecoding: Boolean get() = enhancedDecoding && CjkConfig.pinyinDecodingMode == PinyinDecodingMode.LIBIME
-    val expandedCandidateLimit: Int get() = LOOKUP_LIMIT
+    val expandedCandidateLimit: Int get() = EXPANDED_LIMIT
     val quickCandidateLimit: Int get() = GLIDE_STRIP_LIMIT
     fun hasGlideEvidence(buffer: String): Boolean = enhancedDecoding && glideStrokes.any { it.matches(buffer) }
+
+    private fun initialSyllableOf(
+        candidate: Cand,
+        singleCharacters: MutableMap<String, Set<String>>,
+    ): String? {
+        if (candidate.special || candidate.source.isEmpty()) return null
+        if (candidate.initialReading != null) return candidate.initialReading
+        val dictionary = CjkDictionaries.pinyin
+        val first = candidate.source.substring(0, candidate.source.offsetByCodePoints(0, 1))
+        val reading = candidate.reading.substringBefore('\'')
+        // The decoder returns a joined reading: xi + an and xian are both
+        // "xian". The first Hanzi distinguishes 西 from 先 in that case.
+        val syllables = (minOf(6, reading.length) downTo 1)
+            .map { reading.take(it) }
+            .filter { it in PinyinSyllables.valid }
+        return syllables.firstOrNull { syllable ->
+            first in singleCharacters.getOrPut(syllable) {
+                dictionary.exact(syllable).filter { it.codePointCount(0, it.length) == 1 }.toSet()
+            }
+        } ?: syllables.firstOrNull()
+    }
 
     /** The leading syllable beside each candidate in the expanded full Pinyin panel. */
     fun candidateInitialReadings(buffer: String, limit: Int): List<String?> {
         if (!fullPinyin) return emptyList()
-        val dictionary = CjkDictionaries.pinyin
         val singleCharacters = HashMap<String, Set<String>>()
         return ranked(buffer.lowercase(), expanded = limit > GLIDE_STRIP_LIMIT).take(limit).map { candidate ->
-            if (candidate.special || candidate.source.isEmpty()) return@map null
-            val first = candidate.source.substring(0, candidate.source.offsetByCodePoints(0, 1))
-            val reading = candidate.reading.substringBefore('\'')
-            // The decoder returns a joined reading: xi + an and xian are both
-            // "xian". The first Hanzi distinguishes 西 from 先 in that case.
-            val syllables = (minOf(6, reading.length) downTo 1)
-                .map { reading.take(it) }
-                .filter { it in PinyinSyllables.valid }
-            syllables.firstOrNull { syllable ->
-                first in singleCharacters.getOrPut(syllable) {
-                    dictionary.exact(syllable).filter { it.codePointCount(0, it.length) == 1 }.toSet()
-                }
-            } ?: syllables.firstOrNull()
+            initialSyllableOf(candidate, singleCharacters)
         }
+    }
+
+    /** Leading syllables ordered by posterior probability over the buffer descending for the left rail. */
+    fun candidateInitialGroups(buffer: String, limit: Int): List<String> {
+        if (!fullPinyin) return emptyList()
+        val singleCharacters = HashMap<String, Set<String>>()
+        // Rank each leading syllable by the best (maxConsumed, bestScoreAtMaxConsumed)
+        // among non-supplemented decoder candidates so single-char unigram scores
+        // cannot outrank full-buffer multi-syllable paths.
+        class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
+        val ranks = LinkedHashMap<String, GroupRank>()
+        val list = ranked(buffer.lowercase(), expanded = limit > GLIDE_STRIP_LIMIT).take(limit)
+        list.forEachIndexed { index, candidate ->
+            val syllable = initialSyllableOf(candidate, singleCharacters) ?: return@forEachIndexed
+            val existing = ranks[syllable]
+            if (candidate.supplement) {
+                if (existing == null) ranks[syllable] = GroupRank(0, Double.NEGATIVE_INFINITY, index)
+                return@forEachIndexed
+            }
+            if (existing == null) {
+                ranks[syllable] = GroupRank(candidate.consumed, candidate.score, index)
+            } else if (candidate.consumed > existing.consumed ||
+                (candidate.consumed == existing.consumed && candidate.score > existing.score)
+            ) {
+                existing.consumed = candidate.consumed
+                existing.score = candidate.score
+            }
+        }
+        return ranks.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, GroupRank>> { it.value.consumed }
+                    .thenByDescending { it.value.score }
+                    .thenBy { it.value.firstIndex },
+            )
+            .map { it.key }
     }
 
     override fun consumedFor(buffer: String, chosen: String): Int {
@@ -521,11 +567,15 @@ object PinyinComposer : Composer {
                 if (strokes.isNotEmpty()) GLIDE_STRIP_LIMIT else LOOKUP_LIMIT)
         }
         // A small word cap makes the live strip cheap. The expanded panel is
-        // computed only on demand, with the strip's existing indices kept.
-        val base = if (expanded && strokes.isNotEmpty()) {
+        // computed only on demand, with the strip's existing indices kept, and
+        // ensures every leading syllable group has a full single-character list.
+        val base = if (expanded) {
             expandedCache.get(key) {
-                (quick + rank(buffer, context, strokes, taps?.penalties.orEmpty(), LOOKUP_LIMIT))
-                    .distinctBy { it.text }.take(LOOKUP_LIMIT)
+                val wide = if (strokes.isNotEmpty()) {
+                    (quick + rank(buffer, context, strokes, taps?.penalties.orEmpty(), LOOKUP_LIMIT))
+                        .distinctBy { it.text }.take(LOOKUP_LIMIT)
+                } else quick
+                if (fullPinyin) supplementGroupSingles(buffer, context, wide, strokes, taps?.penalties.orEmpty()) else wide
             }
         } else quick
         val extra = if (CjkConfig.pinyinShortcuts) PinyinShortcuts.expand(buffer) else emptyList()
@@ -672,7 +722,11 @@ object PinyinComposer : Composer {
                 .flatMap { word -> HanVariant.traditionalForms(word).map { Cand(it, buffer.length, buffer, word) } }
                 .distinctBy { it.text }
         val decoded = found.filter { it.consumed > 0 }
-            .flatMap { c -> HanVariant.traditionalForms(c.text).map { Cand(it, c.consumed, c.reading, c.text, remainder = c.remainder) } }
+            .flatMap { c ->
+                HanVariant.traditionalForms(c.text).map {
+                    Cand(it, c.consumed, c.reading, c.text, remainder = c.remainder, score = c.score)
+                }
+            }
             // Converting to Traditional can merge two Simplified words onto one
             // form, so de-duplicate after the conversion rather than before it.
             .distinctBy { it.text }
@@ -748,6 +802,106 @@ object PinyinComposer : Composer {
      * Traditional form of. The candidate menu acts on [source]: that is what
      * the decoder can recognise next time.
      */
+    private fun leadingSpanForSyllable(
+        buffer: String,
+        syllable: String,
+        strokes: List<PinyinGlide.Stroke>,
+        repairs: List<PinyinGlide.Stroke>,
+    ): Pair<Int, String?> {
+        if (buffer.startsWith(syllable)) {
+            val end = if (buffer.getOrNull(syllable.length) == '\'') syllable.length + 1 else syllable.length
+            return end to null
+        }
+        val spelling = LibimePinyin.spellings(buffer, strokes, repairs)
+            .filter { it.text.startsWith(syllable) && it.offsets.size > syllable.length }
+            .maxByOrNull { it.penalty }
+        if (spelling != null) {
+            val consumed = spelling.offsets[syllable.length].coerceIn(1, buffer.length)
+            val rest = if (spelling.text != buffer) spelling.text.substring(syllable.length) else null
+            return consumed to rest
+        }
+        val firstSegLen = segments(buffer).firstOrNull()?.inputLen ?: minOf(syllable.length, buffer.length)
+        return firstSegLen.coerceIn(1, buffer.length) to null
+    }
+
+    /**
+     * Ensures every leading syllable group in the expanded panel contains the full
+     * single-character inventory for that syllable, ordered by frequency/LM score,
+     * with exact first-syllable buffer consumption so users can pick character by character.
+     */
+    private fun supplementGroupSingles(
+        buffer: String,
+        context: String?,
+        base: List<Cand>,
+        strokes: List<PinyinGlide.Stroke>,
+        taps: Map<Int, Map<Char, Double>>,
+    ): List<Cand> {
+        if (base.isEmpty()) return base
+        val singleCharacters = HashMap<String, Set<String>>()
+        class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
+        val groupRanks = LinkedHashMap<String, GroupRank>()
+        val groupSingleSpan = HashMap<String, Pair<Int, String?>>()
+        val existingSingles = HashMap<String, HashSet<String>>()
+        base.forEachIndexed { index, cand ->
+            val syllable = initialSyllableOf(cand, singleCharacters) ?: return@forEachIndexed
+            val prev = groupRanks[syllable]
+            if (prev == null) {
+                groupRanks[syllable] = GroupRank(cand.consumed, cand.score, index)
+            } else if (cand.consumed > prev.consumed || (cand.consumed == prev.consumed && cand.score > prev.score)) {
+                prev.consumed = cand.consumed
+                prev.score = cand.score
+            }
+            if (cand.text.codePointCount(0, cand.text.length) == 1) {
+                existingSingles.getOrPut(syllable) { HashSet() }.add(cand.text)
+                groupSingleSpan.putIfAbsent(syllable, cand.consumed to cand.remainder)
+            }
+        }
+        if (groupRanks.isEmpty()) return base
+        val repairs = if (enhancedDecoding) {
+            EnhancedPinyinGraph.build(buffer, PinyinSyllables.valid, jianpin(), taps, strokes.map { it.start until it.end }) { unit, to, kind ->
+                arcsFor(unit, to, PinyinGraph.Kind.valueOf(kind.name))
+            }?.let { it.spellingRepairs + it.boundaryRepairs }.orEmpty()
+        } else emptyList()
+        val orderedGroups = groupRanks.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, GroupRank>> { it.value.consumed }
+                    .thenByDescending { it.value.score }
+                    .thenBy { it.value.firstIndex },
+            )
+            .take(MAX_EXPANDED_GROUPS)
+            .map { it.key }
+        val extras = ArrayList<Cand>()
+        for (syllable in orderedGroups) {
+            val span = groupSingleSpan[syllable] ?: leadingSpanForSyllable(buffer, syllable, strokes, repairs)
+            val seen = existingSingles.getOrPut(syllable) { HashSet() }
+            val candidates = ArrayList<Cand>()
+            if (libimeDecoding && LibimePinyin.available) {
+                for (c in LibimePinyin.decodeSingleSyllable(syllable, context, MAX_GROUP_SINGLE_CHARS)) {
+                    for (form in HanVariant.traditionalForms(c.text)) {
+                        if (form.codePointCount(0, form.length) == 1 && seen.add(form)) {
+                            candidates.add(Cand(form, span.first, syllable, c.text, remainder = span.second, score = c.score, initialReading = syllable, supplement = true))
+                        }
+                    }
+                }
+            }
+            for (word in CjkDictionaries.pinyin.exact(syllable)) {
+                if (word.codePointCount(0, word.length) != 1) continue
+                for (form in HanVariant.traditionalForms(word)) {
+                    if (form.codePointCount(0, form.length) == 1 && seen.add(form)) {
+                        candidates.add(Cand(form, span.first, syllable, word, remainder = span.second, score = Double.NEGATIVE_INFINITY, initialReading = syllable, supplement = true))
+                    }
+                }
+                if (candidates.size >= MAX_GROUP_SINGLE_CHARS) break
+            }
+            if (candidates.isNotEmpty()) {
+                val rankedExtras = CjkLearning.rank(NAMESPACE, candidates, { it.source }, { it.reading }, { it.text }, { it.consumed })
+                extras.addAll(rankedExtras.take(MAX_GROUP_SINGLE_CHARS))
+            }
+            if (base.size + extras.size >= EXPANDED_LIMIT) break
+        }
+        return if (extras.isEmpty()) base else (base + extras).take(EXPANDED_LIMIT)
+    }
+
     private data class Cand(
         val text: String,
         val consumed: Int,
@@ -756,6 +910,9 @@ object PinyinComposer : Composer {
         /** A [PinyinShortcuts] answer rather than a conversion: never learned or adjusted. */
         val special: Boolean = false,
         val remainder: String? = null,
+        val score: Double = Double.NEGATIVE_INFINITY,
+        val initialReading: String? = null,
+        val supplement: Boolean = false,
     )
 
     private val cache = RankCache<List<Cand>>()

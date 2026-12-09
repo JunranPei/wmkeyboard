@@ -44,6 +44,40 @@ public class HostIntegrationProbe {
         int cut = PinyinComposer.INSTANCE.consumedForIndex("nihao",index);
         check(cut==2,"Prefix consumed " + cut);
         check(PinyinComposer.INSTANCE.remainderForChoice("nihao",index,cut,null).equals("hao"),"Prefix tail lost");
+        // Verify expanded syllable groups are probability-ordered and every group has full single chars.
+        int expLimit = PinyinComposer.INSTANCE.getExpandedCandidateLimit();
+        var liqnCands = PinyinComposer.INSTANCE.candidates("liqnbijiaoda", expLimit);
+        var liqnReads = PinyinComposer.INSTANCE.candidateInitialReadings("liqnbijiaoda", expLimit);
+        var liqnGroups = PinyinComposer.INSTANCE.candidateInitialGroups("liqnbijiaoda", expLimit);
+        check(!liqnGroups.isEmpty() && liqnGroups.get(0).equals("lian"), "Expected lian top group: " + liqnGroups);
+        long lianSingles = IntStream.range(0, liqnCands.size())
+            .filter(i -> "lian".equals(liqnReads.get(i)) && liqnCands.get(i).codePointCount(0, liqnCands.get(i).length()) == 1)
+            .count();
+        check(lianSingles >= 20, "Expected >=20 single chars in lian group, got " + lianSingles);
+        int lianIdx = IntStream.range(0, liqnCands.size())
+            .filter(i -> "lian".equals(liqnReads.get(i)) && "练".equals(liqnCands.get(i)))
+            .findFirst().orElse(-1);
+        check(lianIdx >= 0, "Missing 练 in lian group");
+        int lianCut = PinyinComposer.INSTANCE.consumedForIndex("liqnbijiaoda", lianIdx);
+        check(lianCut == 4, "Expected liqn consumed=4, got " + lianCut);
+        check("bijiaoda".equals(PinyinComposer.INSTANCE.remainderForChoice("liqnbijiaoda", lianIdx, lianCut, null)), "Expected bijiaoda remainder");
+        var xunCands = PinyinComposer.INSTANCE.candidates("xunluan", expLimit);
+        var xunReads = PinyinComposer.INSTANCE.candidateInitialReadings("xunluan", expLimit);
+        var xunGroups = PinyinComposer.INSTANCE.candidateInitialGroups("xunluan", expLimit);
+        check(xunGroups.contains("xun") && xunGroups.contains("xin"), "Expected xun and xin groups: " + xunGroups);
+        for (String g : List.of("xun", "xin")) {
+            long count = IntStream.range(0, xunCands.size())
+                .filter(i -> g.equals(xunReads.get(i)) && xunCands.get(i).codePointCount(0, xunCands.get(i).length()) == 1)
+                .count();
+            check(count >= 15, "Expected >=15 single chars in group " + g + ", got " + count);
+        }
+        int xinIdx = IntStream.range(0, xunCands.size())
+            .filter(i -> "xin".equals(xunReads.get(i)) && "心".equals(xunCands.get(i)))
+            .findFirst().orElse(-1);
+        check(xinIdx >= 0, "Missing 心 in xin group");
+        int xinCut = PinyinComposer.INSTANCE.consumedForIndex("xunluan", xinIdx);
+        check(xinCut == 3 && "luan".equals(PinyinComposer.INSTANCE.remainderForChoice("xunluan", xinIdx, xinCut, null)),
+            "Expected xin consumed=3 / remainder=luan, got " + xinCut);
         PinyinComposer.INSTANCE.appendGlideStroke(new PinyinGlide.Stroke(0,"nho",List.of(new PinyinGlide.Alternative("nihao",-0.5))));
         choices = PinyinComposer.INSTANCE.candidates("nho",128); index=choices.indexOf("你");
         check(index>=0,"Missing glide prefix: " + choices);

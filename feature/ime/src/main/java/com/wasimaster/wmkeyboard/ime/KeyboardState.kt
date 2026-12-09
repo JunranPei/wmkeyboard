@@ -4166,6 +4166,8 @@ data class KeyboardUiState(
     val expandedCandidates: List<String> = emptyList(),
     /** Leading Pinyin syllables, indexed in the same order as [expandedCandidates]. */
     val expandedCandidateReadings: List<String?> = emptyList(),
+    /** Leading Pinyin syllable groups ordered by decoding probability descending. */
+    val expandedCandidateGroups: List<String> = emptyList(),
     /**
      * The words the swipe-up popup offers over the strip, while a swipe up
      * holds it open (see [com.wasimaster.wmkeyboard.core.settings.SuggestionStripSettings.swipeUpForMore]).

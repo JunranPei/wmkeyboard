@@ -51,6 +51,7 @@ import com.wasimaster.wmkeyboard.ime.readingInKeyboard
 import com.wasimaster.wmkeyboard.ime.R
 
 private val CandidateRailWidth = 48.dp
+private const val GROUP_LEADING_PHRASES = 4
 
 /** Shared by the normal strip, its pinned expanded row and the remaining grid. */
 internal class CandidatePanelState {
@@ -78,20 +79,44 @@ internal class CandidatePanelState {
     var singleOnly by mutableStateOf(false)
     var firstRowCount by mutableIntStateOf(0)
 
-    fun groups(state: KeyboardUiState): List<String> =
-        if (state.settings.cjk.pinyinGroupedCandidates && state.composer === PinyinComposer &&
-            PinyinComposer.fullPinyin && state.expandedCandidateReadings.size == state.expandedCandidates.size
-        ) state.expandedCandidateReadings.filterNotNull().distinct() else emptyList()
+    fun groups(state: KeyboardUiState): List<String> {
+        if (!state.settings.cjk.pinyinGroupedCandidates || state.composer !== PinyinComposer ||
+            !PinyinComposer.fullPinyin || state.expandedCandidateReadings.size != state.expandedCandidates.size
+        ) return emptyList()
+        val present = state.expandedCandidateReadings.filterNotNull().distinct()
+        if (present.isEmpty()) return emptyList()
+        val presentSet = present.toHashSet()
+        val ordered = state.expandedCandidateGroups.filter { it in presentSet }
+        return if (ordered.size == present.size) ordered else (ordered + present).distinct()
+    }
 
     fun indices(state: KeyboardUiState): List<Int> {
         val groups = groups(state)
+        if (groups.isEmpty()) return state.expandedCandidates.indices.toList()
         val selected = reading?.takeIf { it in groups }
-        return state.expandedCandidates.indices.filter { index ->
-            groups.isEmpty() ||
-                ((selected == null || state.expandedCandidateReadings[index] == selected) &&
-                    (!singleOnly || (state.expandedCandidateReadings[index] != null &&
-                        state.expandedCandidates[index].codePointCount(0, state.expandedCandidates[index].length) == 1)))
+        if (selected != null) {
+            val singles = ArrayList<Int>()
+            val phrases = ArrayList<Int>()
+            val seen = HashSet<String>()
+            for (index in state.expandedCandidates.indices) {
+                if (state.expandedCandidateReadings[index] != selected) continue
+                val text = state.expandedCandidates[index]
+                if (!seen.add(text)) continue
+                if (text.codePointCount(0, text.length) == 1) singles.add(index)
+                else if (!singleOnly) phrases.add(index)
+            }
+            return if (singleOnly) singles else phrases.take(GROUP_LEADING_PHRASES) + singles + phrases.drop(GROUP_LEADING_PHRASES)
         }
+        val seen = HashSet<String>()
+        val result = ArrayList<Int>()
+        for (index in state.expandedCandidates.indices) {
+            val text = state.expandedCandidates[index]
+            if (singleOnly) {
+                if (state.expandedCandidateReadings[index] == null || text.codePointCount(0, text.length) != 1) continue
+            }
+            if (seen.add(text)) result.add(index)
+        }
+        return result
     }
 }
 

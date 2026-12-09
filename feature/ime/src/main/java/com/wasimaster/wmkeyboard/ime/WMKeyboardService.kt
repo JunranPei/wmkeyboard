@@ -34855,6 +34855,7 @@ open class WMKeyboardService : InputMethodService() {
             // The T9 pad's syllable column (#635), worked out on the same pass.
             var readings = emptyList<String>()
             var gridReadings = emptyList<String?>()
+            var gridGroups = emptyList<String>()
             var board: OctopusBoard = emptyMap()
             var bias: Map<Char, Float> = emptyMap()
             val (cands, expanded, found) = onTypingLane {
@@ -34869,7 +34870,9 @@ open class WMKeyboardService : InputMethodService() {
                 // anything while it is actually open.
                 val grid = if (gridOpen) composer.candidates(typed, candidateGridLimit(composer)) else emptyList()
                 if (gridOpen && composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
-                    gridReadings = PinyinComposer.candidateInitialReadings(typed, candidateGridLimit(composer))
+                    val gridLimit = candidateGridLimit(composer)
+                    gridReadings = PinyinComposer.candidateInitialReadings(typed, gridLimit)
+                    gridGroups = PinyinComposer.candidateInitialGroups(typed, gridLimit)
                 }
                 val english = conversionEnglish(state, typed)
                 // The strip's English words are spelled on these same keys, so
@@ -34905,6 +34908,7 @@ open class WMKeyboardService : InputMethodService() {
                     autocorrectWord = null,
                     expandedCandidates = extras.into(expanded),
                     expandedCandidateReadings = extras.readingsInto(gridReadings),
+                    expandedCandidateGroups = gridGroups,
                     emojiSuggestions = emoji.map { e -> e.first },
                     punctuationSuggestions = emptyList(),
                     inlineEmoji = false,
@@ -36800,15 +36804,20 @@ open class WMKeyboardService : InputMethodService() {
         CjkLearning.store?.let { store -> serviceScope.launch(Dispatchers.IO) { store.save() } }
         refreshConversionCandidates(_uiState.value)
         if (gridOpen && !(composer === PinyinComposer && PinyinComposer.hasGlideEvidence(typed))) {
-            val grid = composer.candidates(typed, candidateGridLimit(composer))
+            val gridLimit = candidateGridLimit(composer)
+            val grid = composer.candidates(typed, gridLimit)
             val readings = if (composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
-                PinyinComposer.candidateInitialReadings(typed, candidateGridLimit(composer))
+                PinyinComposer.candidateInitialReadings(typed, gridLimit)
+            } else emptyList()
+            val groups = if (composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
+                PinyinComposer.candidateInitialGroups(typed, gridLimit)
             } else emptyList()
             val currentExtras = conversionExtras?.takeIf { e -> e.typed == typed }
             _uiState.update {
                 it.copy(
                     expandedCandidates = currentExtras?.into(grid) ?: grid,
                     expandedCandidateReadings = currentExtras?.readingsInto(readings) ?: readings,
+                    expandedCandidateGroups = groups,
                 )
             }
         }
@@ -36840,6 +36849,9 @@ open class WMKeyboardService : InputMethodService() {
         val readings = if (state.composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
             PinyinComposer.candidateInitialReadings(typed, limit)
         } else emptyList()
+        val groups = if (state.composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates) {
+            PinyinComposer.candidateInitialGroups(typed, limit)
+        } else emptyList()
         val extras = conversionExtras?.takeIf { e -> e.typed == typed }
         _uiState.update {
             it.copy(
@@ -36848,6 +36860,7 @@ open class WMKeyboardService : InputMethodService() {
                 // pick from either resolves the same way.
                 expandedCandidates = extras?.into(grid) ?: grid,
                 expandedCandidateReadings = extras?.readingsInto(readings) ?: readings,
+                expandedCandidateGroups = groups,
             )
         }
         if (deferred) refreshConversionCandidates(_uiState.value)

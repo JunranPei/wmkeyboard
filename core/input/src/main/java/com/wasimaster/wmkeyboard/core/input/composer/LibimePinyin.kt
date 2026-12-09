@@ -86,6 +86,10 @@ object LibimePinyin {
         return Spelling(text, offsets.toIntArray(), path.penalty + alternate.penalty)
     }
 
+    private const val MAX_FULL_SENTENCES = 5
+    private const val MAX_PREFIX_WORDS = 24
+    private const val MAX_PER_PREFIX_SPAN = 8
+
     @Synchronized
     internal fun decode(buffer: String, context: String?, strokes: List<PinyinGlide.Stroke>, repairs: List<PinyinGlide.Stroke>, limit: Int): List<Lattice.Cand>? {
         if (!available || buffer.isEmpty() || buffer.length > 144 || buffer.any { it !in 'a'..'z' && it != '\'' }) return null
@@ -103,15 +107,61 @@ object LibimePinyin {
                         if (path.text != buffer) path.text.substring(end) else null))
                 }
             }
-            out.sortedWith(compareByDescending<Lattice.Cand> { it.remainder?.isEmpty() ?: (it.consumed == buffer.length) }
-                .thenByDescending { it.consumed }.thenByDescending { it.score })
-                .distinctBy { it.text }.take(limit)
+            val deduped = out.sortedWith(
+                compareByDescending<Lattice.Cand> { it.remainder?.isEmpty() ?: (it.consumed == buffer.length) }
+                    .thenByDescending { it.consumed }
+                    .thenByDescending { it.score },
+            ).distinctBy { it.text }
+            val fullMulti = deduped.filter {
+                (it.remainder?.isEmpty() ?: (it.consumed == buffer.length)) &&
+                    it.text.codePointCount(0, it.text.length) > 1
+            }.sortedByDescending { it.score }.take(MAX_FULL_SENTENCES)
+            val prefixCounts = HashMap<Int, Int>()
+            val prefixMulti = ArrayList<Lattice.Cand>()
+            for (cand in deduped) {
+                val isFull = cand.remainder?.isEmpty() ?: (cand.consumed == buffer.length)
+                if (isFull || cand.text.codePointCount(0, cand.text.length) <= 1) continue
+                val count = prefixCounts[cand.consumed] ?: 0
+                if (count >= MAX_PER_PREFIX_SPAN) continue
+                prefixCounts[cand.consumed] = count + 1
+                prefixMulti.add(cand)
+                if (prefixMulti.size >= MAX_PREFIX_WORDS) break
+            }
+            val singles = deduped.filter { it.text.codePointCount(0, it.text.length) == 1 }
+                .sortedWith(
+                    compareByDescending<Lattice.Cand> { it.remainder?.isEmpty() ?: (it.consumed == buffer.length) }
+                        .thenByDescending { it.score },
+                )
+            (fullMulti + prefixMulti + singles).distinctBy { it.text }.take(limit)
         } catch (error: Exception) {
             lastError = error.message
             null
         } catch (error: LinkageError) {
             lastError = error.message
             null
+        }
+    }
+
+    /** Exact single-syllable lookup so every left-rail syllable group has a full single-character list. */
+    @Synchronized
+    internal fun decodeSingleSyllable(syllable: String, context: String?, limit: Int = 64): List<Lattice.Cand> {
+        if (!available || syllable.isEmpty() || syllable.length > 8 || syllable.any { it !in 'a'..'z' }) return emptyList()
+        return try {
+            val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
+            val fields = LibimeNative.decode(handle, syllable, words, limit.coerceIn(1, 128), 0)
+            val out = ArrayList<Lattice.Cand>()
+            for (index in fields.indices step 4) {
+                val text = fields[index]
+                if (text.codePointCount(0, text.length) != 1) continue
+                val end = fields[index + 1].toInt().coerceIn(0, syllable.length)
+                if (end != syllable.length) continue
+                out.add(Lattice.Cand(text, syllable.length, fields[index + 3].toDouble() * ln(10.0), syllable))
+            }
+            out.sortedByDescending { it.score }.distinctBy { it.text }.take(limit)
+        } catch (_: Exception) {
+            emptyList()
+        } catch (_: LinkageError) {
+            emptyList()
         }
     }
 
