@@ -2158,6 +2158,7 @@ internal fun KeyPressShortcutsSettings(
                 default = SettingsDefaults.longPressLetterActions.globeDrag,
             ) { scope.launch { repository.setGlobeDragShortcuts(it) } }
         }
+        languageKeySwipeRow(settings, repository, scope, holdActions.globeDrag)
         // The keys matter to both gestures, so either one keeps the row.
         if (anyHoldAction || holdActions.globeDrag) {
             item(level = SettingLevel.ADVANCED) { HoldShortcutLettersSetting(repository, holdActions) }

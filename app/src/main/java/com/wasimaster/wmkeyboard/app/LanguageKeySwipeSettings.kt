@@ -12,12 +12,15 @@ internal fun SettingsGroupScope.languageKeySwipeRow(
     settings: LiveSettings,
     repository: SettingsRepository,
     scope: CoroutineScope,
-    visible: Boolean,
+    globeDragActive: Boolean,
 ) {
-    item(visible = visible, level = SettingLevel.STANDARD) {
+    item(level = SettingLevel.ADVANCED) {
         ChoiceSetting(
             R.string.smileboard_language_key_swipe_title,
-            subtitle = stringResource(R.string.smileboard_language_key_swipe_subtitle),
+            subtitle = stringResource(
+                if (globeDragActive) R.string.smileboard_language_key_swipe_subtitle_conflict
+                else R.string.smileboard_language_key_swipe_subtitle,
+            ),
             options = listOf(
                 LanguageKeySwipe.OFF to stringResource(R.string.smileboard_language_key_swipe_off),
                 LanguageKeySwipe.HORIZONTAL to stringResource(R.string.smileboard_language_key_swipe_horizontal),

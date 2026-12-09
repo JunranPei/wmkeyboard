@@ -29,8 +29,8 @@ object PinyinComposer : Composer {
 
     override val isTransliterating: Boolean get() = true
     override val isConversion: Boolean get() = true
-    override val missingPack: String? get() = CjkDictionaries.missingPinyin
-    override val improvingPack: String? get() = CjkDictionaries.missingPinyinNgrams
+    override val missingPack: String? get() = if (libimeDecoding && LibimePinyin.available) null else CjkDictionaries.missingPinyin
+    override val improvingPack: String? get() = if (libimeDecoding && LibimePinyin.available) null else CjkDictionaries.missingPinyinNgrams
     override val readsLatinLetters: Boolean get() = true
 
     /** A mistyped letter in the middle is fixed where it is (#1106). */
@@ -213,7 +213,8 @@ object PinyinComposer : Composer {
         ranked(buffer.lowercase(), expanded = limit > GLIDE_STRIP_LIMIT).take(limit).map { it.text }
 
     val fullPinyin: Boolean get() = doublePinyinTable() == null
-    val enhancedDecoding: Boolean get() = fullPinyin && CjkConfig.pinyinEnhancedDecoding
+    val enhancedDecoding: Boolean get() = fullPinyin && CjkConfig.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL
+    private val libimeDecoding: Boolean get() = enhancedDecoding && CjkConfig.pinyinDecodingMode == PinyinDecodingMode.LIBIME
     val expandedCandidateLimit: Int get() = LOOKUP_LIMIT
     val quickCandidateLimit: Int get() = GLIDE_STRIP_LIMIT
     fun hasGlideEvidence(buffer: String): Boolean = enhancedDecoding && glideStrokes.any { it.matches(buffer) }
@@ -598,6 +599,7 @@ object PinyinComposer : Composer {
     ): List<Lattice.Cand>? {
         val graph: Lattice.Graph?
         val stitch: Int
+        var libimeRepairs: List<PinyinGlide.Stroke> = emptyList()
         if (doublePinyinTable() != null) {
             // Every syllable is two keys, so there is exactly one way to split
             // the buffer and nothing for a graph to choose between.
@@ -612,6 +614,7 @@ object PinyinComposer : Composer {
                     arcsFor(unit, to, PinyinGraph.Kind.valueOf(kind.name))
                 }
             } else null
+            libimeRepairs = built?.let { it.spellingRepairs + it.boundaryRepairs }.orEmpty()
             val standard = if (!enhancedDecoding) PinyinGraph.build(buffer, valid, jianpin(), ::arcsFor) else null
             val literal = (built?.graph ?: standard?.graph)?.takeIf { (built?.units ?: standard!!.units) <= MAX_LATTICE_UNITS }
                 ?: if (built == null && strokes.isNotEmpty() && buffer.length <= MAX_LATTICE_UNITS * 6) {
@@ -632,7 +635,10 @@ object PinyinComposer : Composer {
                 0
             }
         }
-        if (graph == null) return null
+        val libime = if (libimeDecoding && CjkConfig.jianpin) {
+            LibimePinyin.decode(buffer, context, strokes, libimeRepairs, limit)
+        } else null
+        if (graph == null) return libime
         val opts = Lattice.Opts(
             maxWordUnits = PinyinPersonalWords.maxWordUnits,
             limit = limit,
@@ -644,7 +650,7 @@ object PinyinComposer : Composer {
             // reading group even when it ranks below the clean interpretation.
             correctionMargin = if (fullPinyin && strokes.isNotEmpty()) PinyinGlide.MAX_SCORE_GAP else ln(10.0),
         )
-        return Lattice.decode(
+        val legacy = if (CjkDictionaries.pinyin.isEmpty) emptyList() else Lattice.decode(
             graph,
             CjkDictionaries.pinyin,
             CjkDictionaries.pinyinNgrams,
@@ -653,6 +659,7 @@ object PinyinComposer : Composer {
             Lattice.UserScope.ALL,
             context,
         )
+        return if (libime.isNullOrEmpty()) legacy else (libime + legacy).distinctBy { it.text }
     }
 
     private fun rank(
@@ -688,37 +695,40 @@ object PinyinComposer : Composer {
      * What usually follows [context] (#580 follow-up): the user's own habits
      * first, then the word pairs' commonest followers of its last word, and
      * the rest of a longer word it starts (无 → 聊, from 无聊). Looked up for
-     * every ending of [context] up to four characters, so 喜欢 and 欢 both get
-     * asked, and scored on one scale, `ln P(next | ending)`.
+     * every ending of [context] up to four characters, longest first. Shorter
+     * endings only fill slots left by longer ones: 官 → 方 must not outrank
+     * 五官 → 端正. Within each ending, habits lead corpus probabilities.
      */
     override fun predictions(context: String, limit: Int): List<String> {
-        if (!CjkConfig.pinyinPrediction) return emptyList()
+        if (!CjkConfig.pinyinPrediction || limit <= 0) return emptyList()
         val tail = CjkContext.hanTail(context)
         if (tail.isEmpty()) return emptyList()
         val ngrams = CjkDictionaries.pinyinNgrams
         val history = CjkLearning.store
         val blocked = CjkLearning.adjustFor(NAMESPACE)?.blocked.orEmpty()
-        val scores = HashMap<String, Double>()
-        fun offer(word: String, score: Double) {
-            if (word.isEmpty() || word in blocked) return
-            if (score > (scores[word] ?: Double.NEGATIVE_INFINITY)) scores[word] = score
-        }
+        val ordered = LinkedHashSet<String>()
         val points = tail.codePointCount(0, tail.length)
         for (len in minOf(PREDICT_CONTEXT, points) downTo 1) {
             val ending = tail.substring(tail.offsetByCodePoints(tail.length, -len))
-            // The user's own habit outranks any corpus.
+            val scores = HashMap<String, Double>()
+            fun offer(word: String, score: Double) {
+                if (word.isEmpty() || word in blocked) return
+                if (score > (scores[word] ?: Double.NEGATIVE_INFINITY)) scores[word] = score
+            }
+            // A habit leads only inside its own context-length tier.
             history?.followersOf(NAMESPACE, ending)?.forEach { (word, n) -> offer(word, n.toDouble()) }
             val prior = ngrams.unigram(ending)
-            if (prior <= 0) continue
-            for ((word, n) in ngrams.successors(ending)) offer(word, ln(n.toDouble() / prior))
-            for ((word, n) in ngrams.completions(ending, limit)) {
-                offer(word.substring(ending.length), ln(n.toDouble() / maxOf(prior, n)) + COMPLETION_COST)
+            if (prior > 0) {
+                for ((word, n) in ngrams.successors(ending)) offer(word, ln(n.toDouble() / prior))
+                for ((word, n) in ngrams.completions(ending, limit)) {
+                    offer(word.substring(ending.length), ln(n.toDouble() / maxOf(prior, n)) + COMPLETION_COST)
+                }
             }
+            scores.entries.sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenBy { it.key })
+                .forEach { ordered.add(HanVariant.traditionalForms(it.key).first()) }
+            if (ordered.size >= limit) break
         }
-        return scores.entries.sortedByDescending { it.value }
-            .take(limit)
-            .map { HanVariant.traditionalForms(it.key).first() }
-            .distinct()
+        return ordered.take(limit)
     }
 
     override fun learnPrediction(context: String, picked: String) {

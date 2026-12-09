@@ -61,6 +61,7 @@ import com.wasimaster.wmkeyboard.core.tools.SearchTriggers
 import com.wasimaster.wmkeyboard.core.tools.rememberLayoutSwitch
 import com.wasimaster.wmkeyboard.core.input.composer.DoublePinyinScheme
 import com.wasimaster.wmkeyboard.core.input.composer.HanVariant
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinDecodingMode
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinFuzzy
 import com.wasimaster.wmkeyboard.core.input.composer.VietnameseBareW
 import com.wasimaster.wmkeyboard.core.gesture.GlideBeam
@@ -7334,7 +7335,7 @@ enum class ReadingOnSwitch {
 
 data class CjkSettings(
     /** Optional full-Pinyin decoder; shares the built-in dictionaries and learning. */
-    val pinyinEnhancedDecoding: Boolean = true,
+    val pinyinDecodingMode: PinyinDecodingMode = PinyinDecodingMode.ORIGINAL,
     /** Grouped candidate panel with its first row kept on the suggestion strip. */
     val pinyinGroupedCandidates: Boolean = true,
     /**
@@ -11642,8 +11643,8 @@ data class LayoutBehaviorSettings(
      * key changes until someone asks for it.
      */
     val globeTypingGuardMs: Int = 0,
-    /** Directional swipes beginning on the language key; taps retain their existing action. */
-    val languageKeySwipe: LanguageKeySwipe = LanguageKeySwipe.BOTH,
+    /** Directional swipes beginning on the language key; opt-in and mutually exclusive with 🌐 shortcut drag. */
+    val languageKeySwipe: LanguageKeySwipe = LanguageKeySwipe.OFF,
     /**
      * How round the docked keyboard's top corners are, in dp (0 = square, the
      * default). The corners are cut out of the whole board, so the app shows
@@ -14572,6 +14573,7 @@ class SettingsRepository(private val context: Context) {
          */
         private val CONJUNCT_BACKSPACE = booleanPreferencesKey("conjunct_backspace")
         private val PINYIN_ENHANCED_DECODING = booleanPreferencesKey("smileboard_pinyin_enhanced_decoding")
+        private val PINYIN_DECODING_MODE = stringPreferencesKey("smileboard_pinyin_decoding_mode")
         private val PINYIN_GROUPED_CANDIDATES = booleanPreferencesKey("smileboard_pinyin_grouped_candidates")
         private val PINYIN_JIANPIN = booleanPreferencesKey("pinyin_jianpin")
         private val PINYIN_FUZZY = booleanPreferencesKey("pinyin_fuzzy")
@@ -17033,7 +17035,13 @@ class SettingsRepository(private val context: Context) {
 
     private fun readCjk(p: Preferences, defaults: KeyboardSettings) =
         CjkSettings(
-            pinyinEnhancedDecoding = p[PINYIN_ENHANCED_DECODING] ?: defaults.cjk.pinyinEnhancedDecoding,
+            pinyinDecodingMode = p[PINYIN_DECODING_MODE]
+                ?.let { name -> PinyinDecodingMode.entries.firstOrNull { it.name == name } }
+                ?: when (p[PINYIN_ENHANCED_DECODING]) {
+                    true -> PinyinDecodingMode.ENHANCED
+                    false -> PinyinDecodingMode.ORIGINAL
+                    null -> defaults.cjk.pinyinDecodingMode
+                },
             pinyinGroupedCandidates = p[PINYIN_GROUPED_CANDIDATES] ?: defaults.cjk.pinyinGroupedCandidates,
             pinyinJianpin = p[PINYIN_JIANPIN] ?: defaults.cjk.pinyinJianpin,
             pinyinFuzzy = p[PINYIN_FUZZY] ?: defaults.cjk.pinyinFuzzy,
@@ -27285,13 +27293,19 @@ class SettingsRepository(private val context: Context) {
         editPrefs { it[CAPITAL_FLICK] = value }
 
     suspend fun setLanguageKeySwipe(value: LanguageKeySwipe) =
-        editPrefs { it[LANGUAGE_KEY_SWIPE] = value.name }
+        editPrefs {
+            it[LANGUAGE_KEY_SWIPE] = value.name
+            if (value != LanguageKeySwipe.OFF) it[GLOBE_DRAG_SHORTCUTS] = false
+        }
 
     suspend fun setGlobeTypingGuardMs(value: Int) =
         editPrefs { it[GLOBE_TYPING_GUARD_MS] = value.coerceIn(GlobeTypingGuardMsRange) }
 
     suspend fun setGlobeDragShortcuts(value: Boolean) =
-        editPrefs { it[GLOBE_DRAG_SHORTCUTS] = value }
+        editPrefs {
+            it[GLOBE_DRAG_SHORTCUTS] = value
+            if (value) it[LANGUAGE_KEY_SWIPE] = LanguageKeySwipe.OFF.name
+        }
 
     suspend fun setBoardCornerTopDp(value: Int) =
         editPrefs { it[BOARD_CORNER_TOP] = value.coerceIn(BoardCornerRadiusRange) }
@@ -28053,8 +28067,11 @@ class SettingsRepository(private val context: Context) {
             .mapTo(mutableSetOf()) { it.id }
     }
 
-    suspend fun setPinyinEnhancedDecoding(value: Boolean) =
-        editPrefs { it[PINYIN_ENHANCED_DECODING] = value }
+    suspend fun setPinyinDecodingMode(value: PinyinDecodingMode) =
+        editPrefs {
+            it[PINYIN_DECODING_MODE] = value.name
+            it.remove(PINYIN_ENHANCED_DECODING)
+        }
 
     suspend fun setPinyinGroupedCandidates(value: Boolean) =
         editPrefs { it[PINYIN_GROUPED_CANDIDATES] = value }

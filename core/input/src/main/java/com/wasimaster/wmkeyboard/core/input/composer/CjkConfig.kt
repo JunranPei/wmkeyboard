@@ -15,10 +15,15 @@ import com.wasimaster.wmkeyboard.input.R
  */
 object CjkConfig {
 
-    /** Joint touch, glide and sentence decoding for built-in full Pinyin. */
+    /** Decoding strategy for built-in full Pinyin. */
     @Volatile
-    var pinyinEnhancedDecoding: Boolean = true
+    var pinyinDecodingMode: PinyinDecodingMode = PinyinDecodingMode.ORIGINAL
         set(value) { if (field != value) { field = value; CjkDictionaries.invalidate() } }
+
+    /** Compatibility view over [pinyinDecodingMode] for legacy callers and tests. */
+    var pinyinEnhancedDecoding: Boolean
+        get() = pinyinDecodingMode != PinyinDecodingMode.ORIGINAL
+        set(value) { pinyinDecodingMode = if (value) PinyinDecodingMode.LIBIME else PinyinDecodingMode.ORIGINAL }
 
     /**
      * Fuzzy Pinyin: treat commonly-confused initials/finals as equivalent
@@ -149,6 +154,13 @@ object CjkConfig {
      */
     @Volatile
     var doublePinyinBackspace: Boolean = false
+}
+
+/** Built-in full Pinyin decoding modes. */
+enum class PinyinDecodingMode {
+    ORIGINAL,
+    ENHANCED,
+    LIBIME,
 }
 
 /**

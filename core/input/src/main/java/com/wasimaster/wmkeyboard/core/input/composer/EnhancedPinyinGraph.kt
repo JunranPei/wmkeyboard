@@ -82,6 +82,7 @@ internal object EnhancedPinyinGraph {
         val units: Int,
         val abbreviated: Boolean,
         val boundaryRepairs: List<PinyinGlide.Stroke> = emptyList(),
+        val spellingRepairs: List<PinyinGlide.Stroke> = emptyList(),
     )
 
     /** Longest real toneless pinyin syllable (`zhuang`). */
@@ -445,7 +446,11 @@ internal object EnhancedPinyinGraph {
         if (end == 0 && boundaryRepairs.isEmpty()) return null
         // The cheapest split's unit count.
         val unitsOnPath = total % INITIAL
-        return Built(Lattice.Graph(nodes, Array(nodes.size) { arcs[it] }), unitsOnPath, total >= INITIAL, boundaryRepairs)
+        val spellingRepairs = repairs.filter { it.kind == Kind.SWAP || it.kind == Kind.EXTRA || it.kind == Kind.TYPO }.mapNotNull { repair ->
+            val penalty = repair.penalty ?: arcsFor(repair.unit, 0, repair.kind).firstOrNull()?.penalty ?: return@mapNotNull null
+            PinyinGlide.Stroke(repair.from, s.substring(repair.from, repair.to), listOf(PinyinGlide.Alternative(repair.unit, penalty)))
+        }
+        return Built(Lattice.Graph(nodes, Array(nodes.size) { arcs[it] }), unitsOnPath, total >= INITIAL, boundaryRepairs, spellingRepairs)
     }
 
     private class GlideNode(

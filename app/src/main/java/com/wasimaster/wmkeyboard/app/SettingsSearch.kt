@@ -1109,6 +1109,7 @@ private fun SearchStrings.keypressShortcutsRows(): List<SettingsSearchEntry> {
         row(R.string.keypress_hold_actions_title, R.string.keypress_hold_actions_subtitle),
         row(R.string.keypress_hold_action_position_title, R.string.keypress_hold_action_position_subtitle),
         row(R.string.keypress_globe_drag_title, R.string.keypress_globe_drag_subtitle),
+        row(R.string.smileboard_language_key_swipe_title, R.string.smileboard_language_key_swipe_subtitle),
     )
 }
 
@@ -1353,7 +1354,6 @@ private fun SearchStrings.layoutRows(): List<SettingsSearchEntry> {
         bottomRow(R.string.layout_symbols_text_edit_key_title, R.string.layout_symbols_text_edit_key_subtitle),
         bottomRow(R.string.layout_show_globe_title, R.string.layout_show_globe_subtitle),
         bottomRow(R.string.layout_globe_recent_title, R.string.layout_globe_recent_subtitle),
-        bottomRow(R.string.smileboard_language_key_swipe_title, R.string.smileboard_language_key_swipe_subtitle),
         bottomRow(R.string.layout_globe_guard_title, R.string.layout_globe_guard_subtitle),
         bottomRow(R.string.layout_globe_emoji_title, R.string.layout_globe_emoji_subtitle),
         bottomRow(R.string.layout_globe_tool_title, R.string.layout_globe_tool_subtitle),

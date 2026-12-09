@@ -1,0 +1,138 @@
+package com.wasimaster.wmkeyboard.core.input.composer
+
+import java.io.File
+import kotlin.math.ln
+
+/** Single serialized owner of LibIME's model and dictionary. Loading runs off the UI thread. */
+object LibimePinyin {
+    private var handle = 0L
+    private var loadedPaths: Pair<String, String>? = null
+    @Volatile var available: Boolean = false
+        private set
+    @Volatile var lastError: String? = null
+        private set
+
+    @Synchronized
+    fun initialize(model: File, dictionary: File): Boolean {
+        val paths = model.absolutePath to dictionary.absolutePath
+        if (available && loadedPaths == paths) return true
+        return try {
+            val replacement = LibimeNative.open(paths.first, paths.second)
+            check(replacement != 0L) { "LibIME returned an empty handle" }
+            if (handle != 0L) LibimeNative.close(handle)
+            handle = replacement
+            loadedPaths = paths
+            available = true
+            lastError = null
+            CjkDictionaries.invalidate()
+            true
+        } catch (error: Exception) {
+            lastError = error.message
+            false
+        } catch (error: LinkageError) {
+            lastError = error.message
+            false
+        }
+    }
+
+    @Synchronized
+    fun close() {
+        if (handle != 0L) LibimeNative.close(handle)
+        handle = 0
+        available = false
+        loadedPaths = null
+        CjkDictionaries.invalidate()
+    }
+
+    /** Boundaries map a corrected spelling back to the original keys. */
+    internal data class Spelling(val text: String, val offsets: IntArray, val penalty: Double = 0.0)
+
+    internal fun spellings(buffer: String, strokes: List<PinyinGlide.Stroke>, repairs: List<PinyinGlide.Stroke>): List<Spelling> {
+        val raw = Spelling(buffer, IntArray(buffer.length + 1) { it })
+        var paths = listOf(raw)
+        val activeStrokes = ArrayList<PinyinGlide.Stroke>()
+        for (stroke in strokes.filter { it.matches(buffer) }.sortedByDescending { it.start }) {
+            if (activeStrokes.none { it.start < stroke.end && stroke.start < it.end }) activeStrokes.add(stroke)
+        }
+        // Process right to left so earlier offsets remain anchored to original input.
+        for (stroke in activeStrokes) {
+            val expanded = ArrayList<Spelling>()
+            for (path in paths) {
+                expanded.add(path)
+                for (alternate in stroke.alternatives.filter { it.penalty.isFinite() && it.penalty <= 0 && it.spelling.all { c -> c in 'a'..'z' } }) {
+                    if (alternate.spelling.isEmpty()) continue
+                    expanded.add(replace(path, stroke, alternate))
+                }
+            }
+            paths = expanded.distinctBy { it.text }.sortedByDescending { it.penalty }.take(16)
+        }
+        // Repairs compete independently with literal input and trajectory alternatives.
+        val fixes = repairs.filter { it.matches(buffer) && activeStrokes.none { stroke -> stroke.start < it.end && it.start < stroke.end } }
+            .flatMap { stroke -> paths.flatMap { path ->
+                val start = path.offsets.indexOfLast { it == stroke.start }
+                val end = path.offsets.indexOfLast { it == stroke.end }
+                if (start < 0 || end <= start) emptyList() else stroke.alternatives
+                    .filter { it.penalty.isFinite() && it.penalty <= 0 }
+                    .map { replace(path, PinyinGlide.Stroke(start, path.text.substring(start, end), emptyList()), it) }
+            } }
+            .distinctBy { it.text }.sortedByDescending { it.penalty }.take(8)
+        return (paths + fixes).distinctBy { it.text }.take(24)
+    }
+
+    private fun replace(path: Spelling, stroke: PinyinGlide.Stroke, alternate: PinyinGlide.Alternative): Spelling {
+        val text = path.text.replaceRange(stroke.start, stroke.end, alternate.spelling)
+        val offsets = path.offsets.take(stroke.start + 1) +
+            List(alternate.spelling.length) { path.offsets[stroke.end] } + path.offsets.drop(stroke.end + 1)
+        return Spelling(text, offsets.toIntArray(), path.penalty + alternate.penalty)
+    }
+
+    @Synchronized
+    internal fun decode(buffer: String, context: String?, strokes: List<PinyinGlide.Stroke>, repairs: List<PinyinGlide.Stroke>, limit: Int): List<Lattice.Cand>? {
+        if (!available || buffer.isEmpty() || buffer.length > 144 || buffer.any { it !in 'a'..'z' && it != '\'' }) return null
+        return try {
+            val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
+            val out = ArrayList<Lattice.Cand>()
+            for (path in spellings(buffer, strokes, repairs)) {
+                val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), fuzzyFlags())
+                for (index in fields.indices step 4) {
+                    val end = fields[index + 1].toInt().coerceIn(0, path.text.length)
+                    val consumed = path.offsets[end]
+                    if (consumed == 0) continue
+                    out.add(Lattice.Cand(fields[index], consumed, fields[index + 3].toDouble() * ln(10.0) + path.penalty,
+                        fields[index + 2].replace("'", ""), path.text != buffer,
+                        if (path.text != buffer) path.text.substring(end) else null))
+                }
+            }
+            out.sortedWith(compareByDescending<Lattice.Cand> { it.remainder?.isEmpty() ?: (it.consumed == buffer.length) }
+                .thenByDescending { it.consumed }.thenByDescending { it.score })
+                .distinctBy { it.text }.take(limit)
+        } catch (error: Exception) {
+            lastError = error.message
+            null
+        } catch (error: LinkageError) {
+            lastError = error.message
+            null
+        }
+    }
+
+    private fun fuzzyFlags(): Int {
+        var flags = (1 shl 14) or (1 shl 18) or (1 shl 19) or 1 // Inner, AdvancedTypo, Correction, CommonTypo.
+        if (CjkConfig.fuzzyPinyin) {
+            val bits = mapOf("an-ang" to 2, "en-eng" to 3, "ian-iang" to 4, "in-ing" to 5,
+                "uan-uang" to 7, "ch-c" to 8, "f-h" to 9, "n-l" to 10, "sh-s" to 11, "zh-z" to 12, "r-l" to 20)
+            for (pair in CjkConfig.fuzzyPinyinPairs) bits[pair]?.let { flags = flags or (1 shl it) }
+        }
+        return flags
+    }
+}
+
+/** JNI ABI is kept explicitly in the shrinker configuration. */
+internal object LibimeNative {
+    init {
+        val hostLibrary = System.getProperty("wmkeyboard.libime.lib")
+        if (hostLibrary != null) System.load(hostLibrary) else System.loadLibrary("wm_libime")
+    }
+    external fun open(model: String, dictionary: String): Long
+    external fun close(handle: Long)
+    external fun decode(handle: Long, spelling: String, contextWords: Array<String>, limit: Int, flags: Int): Array<String>
+}

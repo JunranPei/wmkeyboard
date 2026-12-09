@@ -2,6 +2,7 @@ package com.wasimaster.wmkeyboard.app
 
 import androidx.compose.ui.res.stringResource
 import com.wasimaster.wmkeyboard.R
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinDecodingMode
 import com.wasimaster.wmkeyboard.core.settings.SettingsDefaults
 import com.wasimaster.wmkeyboard.core.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -18,12 +19,13 @@ internal fun SettingsGroupScope.pinyinEnhancementRows(
             R.string.smileboard_pinyin_decoder_title,
             subtitle = stringResource(R.string.smileboard_pinyin_decoder_subtitle),
             options = listOf(
-                false to stringResource(R.string.smileboard_pinyin_decoder_standard),
-                true to stringResource(R.string.smileboard_pinyin_decoder_joint),
+                PinyinDecodingMode.ORIGINAL to stringResource(R.string.smileboard_pinyin_decoder_standard),
+                PinyinDecodingMode.ENHANCED to stringResource(R.string.smileboard_pinyin_decoder_joint),
+                PinyinDecodingMode.LIBIME to stringResource(R.string.smileboard_pinyin_decoder_libime),
             ),
-            selected = settings.watch { it.cjk.pinyinEnhancedDecoding },
-            default = SettingsDefaults.cjk.pinyinEnhancedDecoding,
-        ) { on -> scope.launch { repository.setPinyinEnhancedDecoding(on) } }
+            selected = settings.watch { it.cjk.pinyinDecodingMode },
+            default = SettingsDefaults.cjk.pinyinDecodingMode,
+        ) { mode -> scope.launch { repository.setPinyinDecodingMode(mode) } }
     }
     item(level = SettingLevel.STANDARD) {
         ToggleSetting(

@@ -3,7 +3,8 @@
     <string name="smileboard_pinyin_decoder_title">拼音解码方式</string>
     <string name="smileboard_pinyin_decoder_subtitle">用于内置全拼，共用词库与学习记录</string>
     <string name="smileboard_pinyin_decoder_standard">原版</string>
-    <string name="smileboard_pinyin_decoder_joint">整句纠错</string>
+    <string name="smileboard_pinyin_decoder_joint">整句纠错（内置图）</string>
+    <string name="smileboard_pinyin_decoder_libime">整句纠错（LibIME）</string>
     <string name="smileboard_pinyin_panel_title">拼音分组候选</string>
     <string name="smileboard_pinyin_panel_subtitle">在展开候选的左侧显示拼音读音分组和单字筛选</string>
     <string name="smileboard_candidate_pin_row_title">展开时固定候选首行</string>
@@ -11,7 +12,8 @@
     <string name="smileboard_candidate_instant_title">候选面板立即切换</string>
     <string name="smileboard_candidate_instant_subtitle">展开候选及恢复键盘时直接切换，关闭面板淡出效果</string>
     <string name="smileboard_language_key_swipe_title">语言键滑动切换</string>
-    <string name="smileboard_language_key_swipe_subtitle">左滑或上滑切到上一个布局，右滑或下滑切到下一个，保留点按与长按操作</string>
+    <string name="smileboard_language_key_swipe_subtitle">左滑或上滑切到上一个布局，右滑或下滑切到下一个；与“从 🌐 滑动以查看快捷键”互斥，保留点按与长按</string>
+    <string name="smileboard_language_key_swipe_subtitle_conflict">因已开启“从 🌐 滑动以查看快捷键”，当前已停用；选择任一滑动方向将自动关闭前者</string>
     <string name="smileboard_language_key_swipe_off">关闭</string>
     <string name="smileboard_language_key_swipe_horizontal">左右滑动</string>
     <string name="smileboard_language_key_swipe_vertical">上下滑动</string>

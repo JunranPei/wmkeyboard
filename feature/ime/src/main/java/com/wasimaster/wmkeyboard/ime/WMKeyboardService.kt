@@ -942,6 +942,9 @@ import com.wasimaster.wmkeyboard.core.input.composer.DoublePinyin
 import com.wasimaster.wmkeyboard.core.input.composer.DoublePinyinGlide
 import com.wasimaster.wmkeyboard.core.input.composer.DoublePinyinScheme
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinComposer
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinDecodingMode
+import com.wasimaster.wmkeyboard.core.input.composer.LibimeAssets
+import com.wasimaster.wmkeyboard.core.input.composer.LibimePinyin
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinGlide
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinLearning
 import com.wasimaster.wmkeyboard.core.input.composer.CandidateAdjustment
@@ -6663,7 +6666,10 @@ open class WMKeyboardService : InputMethodService() {
                 pushRegister(settings)
                 // Chinese Pinyin options the composer reads at call time (it stays a
                 // parameter-less singleton). Pushed from the same block, like above.
-                CjkConfig.pinyinEnhancedDecoding = settings.cjk.pinyinEnhancedDecoding
+                CjkConfig.pinyinDecodingMode = settings.cjk.pinyinDecodingMode
+                if (settings.cjk.pinyinDecodingMode == PinyinDecodingMode.LIBIME && !LibimePinyin.available) {
+                    serviceScope.launch(Dispatchers.IO) { LibimeAssets.initialize(this@WMKeyboardService) }
+                }
                 CjkConfig.jianpin = settings.cjk.pinyinJianpin
                 CjkConfig.fuzzyPinyin = settings.cjk.pinyinFuzzy
                 CjkConfig.fuzzyPinyinPairs = settings.cjk.pinyinFuzzyPairs
@@ -29150,6 +29156,9 @@ open class WMKeyboardService : InputMethodService() {
                 assets.open("dictionaries/pinyin_syllables.txt").bufferedReader().useLines {
                     PinyinSyllables.install(PinyinSyllables.parse(it))
                 }
+            }
+            if (CjkConfig.pinyinDecodingMode == PinyinDecodingMode.LIBIME) {
+                LibimeAssets.initialize(this@WMKeyboardService)
             }
             if (stale("pinyin", "zh")) {
                 CjkDictionaries.pinyin = conversionTable("pinyin", "zh")

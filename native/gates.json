@@ -3,6 +3,12 @@
   "abis": ["arm64-v8a", "armeabi-v7a"],
   "base": [
     {
+      "name": "libwm_libime.so",
+      "dir": "core/input/src/main/jniLibs",
+      "fdroidBuild": "native/libime-jni/build.sh",
+      "keep": ["com.wasimaster.wmkeyboard.core.input.composer.LibimeNative"]
+    },
+    {
       "name": "libwm_engine_jni.so",
       "dir": "core/language/src/main/jniLibs",
       "fdroidBuild": "native/wm-engine-jni/build.sh"
