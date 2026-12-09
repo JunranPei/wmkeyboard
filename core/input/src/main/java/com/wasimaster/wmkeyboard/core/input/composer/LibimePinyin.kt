@@ -90,48 +90,90 @@ object LibimePinyin {
     private const val MAX_PREFIX_WORDS = 24
     private const val MAX_PER_PREFIX_SPAN = 8
 
+    private fun hanTier(text: String): Int {
+        val table = HanLevels.table
+        if (table.isEmpty || text.isEmpty()) return 1
+        return when (table.levelOf(text.codePointAt(0))) {
+            1 -> 1
+            2 -> 2
+            3 -> 3
+            else -> 4
+        }
+    }
+
     @Synchronized
     internal fun decode(buffer: String, context: String?, strokes: List<PinyinGlide.Stroke>, repairs: List<PinyinGlide.Stroke>, limit: Int): List<Lattice.Cand>? {
         if (!available || buffer.isEmpty() || buffer.length > 144 || buffer.any { it !in 'a'..'z' && it != '\'' }) return null
         return try {
             val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
-            val out = ArrayList<Lattice.Cand>()
-            for (path in spellings(buffer, strokes, repairs)) {
+            class Entry(val cand: Lattice.Cand, val pathRank: Int, val pathPenalty: Double, val itemRank: Int)
+            val entries = ArrayList<Entry>()
+            val paths = spellings(buffer, strokes, repairs)
+            for ((pathRank, path) in paths.withIndex()) {
                 val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), fuzzyFlags())
                 for (index in fields.indices step 4) {
                     val end = fields[index + 1].toInt().coerceIn(0, path.text.length)
                     val consumed = path.offsets[end]
                     if (consumed == 0) continue
-                    out.add(Lattice.Cand(fields[index], consumed, fields[index + 3].toDouble() * ln(10.0) + path.penalty,
-                        fields[index + 2].replace("'", ""), path.text != buffer,
-                        if (path.text != buffer) path.text.substring(end) else null))
+                    val cand = Lattice.Cand(
+                        fields[index],
+                        consumed,
+                        fields[index + 3].toDouble() * ln(10.0) + path.penalty,
+                        fields[index + 2].replace("'", ""),
+                        path.text != buffer,
+                        if (path.text != buffer) path.text.substring(end) else null,
+                    )
+                    entries.add(Entry(cand, pathRank, path.penalty, index / 4))
                 }
             }
-            val deduped = out.sortedWith(
-                compareByDescending<Lattice.Cand> { it.remainder?.isEmpty() ?: (it.consumed == buffer.length) }
-                    .thenByDescending { it.consumed }
-                    .thenByDescending { it.score },
-            ).distinctBy { it.text }
-            val fullMulti = deduped.filter {
-                (it.remainder?.isEmpty() ?: (it.consumed == buffer.length)) &&
-                    it.text.codePointCount(0, it.text.length) > 1
-            }.sortedByDescending { it.score }.take(MAX_FULL_SENTENCES)
+            // Full-buffer multi-char N-best sentences share the same LM score scale (with </s>),
+            // so comparing score across spelling/repair paths is valid.
+            val fullMulti = entries.filter {
+                val c = it.cand
+                (c.remainder?.isEmpty() ?: (c.consumed == buffer.length)) &&
+                    c.text.codePointCount(0, c.text.length) > 1
+            }.sortedByDescending { it.cand.score }
+                .map { it.cand }
+                .distinctBy { it.text }
+                .take(MAX_FULL_SENTENCES)
+
+            // Partial multi-char prefix words: preserve longest consumed first, then native rank order.
             val prefixCounts = HashMap<Int, Int>()
             val prefixMulti = ArrayList<Lattice.Cand>()
-            for (cand in deduped) {
-                val isFull = cand.remainder?.isEmpty() ?: (cand.consumed == buffer.length)
-                if (isFull || cand.text.codePointCount(0, cand.text.length) <= 1) continue
-                val count = prefixCounts[cand.consumed] ?: 0
+            val seenPrefix = HashSet<String>()
+            for (entry in entries.filter {
+                val c = it.cand
+                val isFull = c.remainder?.isEmpty() ?: (c.consumed == buffer.length)
+                !isFull && c.text.codePointCount(0, c.text.length) > 1
+            }.sortedWith(
+                compareByDescending<Entry> { it.cand.consumed }
+                    .thenByDescending { it.pathPenalty }
+                    .thenBy { it.itemRank }
+                    .thenBy { it.pathRank },
+            )) {
+                if (!seenPrefix.add(entry.cand.text)) continue
+                val count = prefixCounts[entry.cand.consumed] ?: 0
                 if (count >= MAX_PER_PREFIX_SPAN) continue
-                prefixCounts[cand.consumed] = count + 1
-                prefixMulti.add(cand)
+                prefixCounts[entry.cand.consumed] = count + 1
+                prefixMulti.add(entry.cand)
                 if (prefixMulti.size >= MAX_PREFIX_WORDS) break
             }
-            val singles = deduped.filter { it.text.codePointCount(0, it.text.length) == 1 }
+
+            // Single characters: LibIME's native rank order puts common characters first,
+            // whereas raw scores differ in scale between N-best and non-N-best lattice nodes.
+            // Preserve native rank order and tier by HanLevels (Simplified source before HanVariant).
+            val singles = entries.filter { it.cand.text.codePointCount(0, it.cand.text.length) == 1 }
                 .sortedWith(
-                    compareByDescending<Lattice.Cand> { it.remainder?.isEmpty() ?: (it.consumed == buffer.length) }
-                        .thenByDescending { it.score },
+                    compareByDescending<Entry> { it.cand.remainder?.isEmpty() ?: (it.cand.consumed == buffer.length) }
+                        .thenByDescending { it.cand.consumed }
+                        .thenBy { hanTier(it.cand.text) }
+                        .thenByDescending { it.pathPenalty }
+                        .thenBy { it.itemRank }
+                        .thenBy { it.pathRank },
                 )
+                .map { it.cand }
+                .distinctBy { it.text }
+
             (fullMulti + prefixMulti + singles).distinctBy { it.text }.take(limit)
         } catch (error: Exception) {
             lastError = error.message
@@ -142,22 +184,25 @@ object LibimePinyin {
         }
     }
 
-    /** Exact single-syllable lookup so every left-rail syllable group has a full single-character list. */
+    /** Exact single-syllable lookup preserving LibIME's native frequency order and HanLevels tiering. */
     @Synchronized
     internal fun decodeSingleSyllable(syllable: String, context: String?, limit: Int = 64): List<Lattice.Cand> {
         if (!available || syllable.isEmpty() || syllable.length > 8 || syllable.any { it !in 'a'..'z' }) return emptyList()
         return try {
             val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
             val fields = LibimeNative.decode(handle, syllable, words, limit.coerceIn(1, 128), 0)
-            val out = ArrayList<Lattice.Cand>()
+            val out = ArrayList<Pair<Lattice.Cand, Int>>()
+            val seen = HashSet<String>()
             for (index in fields.indices step 4) {
                 val text = fields[index]
-                if (text.codePointCount(0, text.length) != 1) continue
+                if (text.codePointCount(0, text.length) != 1 || !seen.add(text)) continue
                 val end = fields[index + 1].toInt().coerceIn(0, syllable.length)
                 if (end != syllable.length) continue
-                out.add(Lattice.Cand(text, syllable.length, fields[index + 3].toDouble() * ln(10.0), syllable))
+                out.add(Lattice.Cand(text, syllable.length, fields[index + 3].toDouble() * ln(10.0), syllable) to (index / 4))
             }
-            out.sortedByDescending { it.score }.distinctBy { it.text }.take(limit)
+            out.sortedWith(compareBy<Pair<Lattice.Cand, Int>> { hanTier(it.first.text) }.thenBy { it.second })
+                .map { it.first }
+                .take(limit)
         } catch (_: Exception) {
             emptyList()
         } catch (_: LinkageError) {

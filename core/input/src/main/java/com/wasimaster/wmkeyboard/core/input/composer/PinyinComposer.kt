@@ -257,13 +257,17 @@ object PinyinComposer : Composer {
         if (!fullPinyin) return emptyList()
         val singleCharacters = HashMap<String, Set<String>>()
         // Rank each leading syllable by the best (maxConsumed, bestScoreAtMaxConsumed)
-        // among non-supplemented decoder candidates so single-char unigram scores
-        // cannot outrank full-buffer multi-syllable paths.
+        // among non-supplemented decoder candidates, while pinning the top-1 displayed
+        // candidate's leading syllable first so collapsed strip and expanded rail always agree.
         class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
         val ranks = LinkedHashMap<String, GroupRank>()
         val list = ranked(buffer.lowercase(), expanded = limit > GLIDE_STRIP_LIMIT).take(limit)
+        var topSyllable: String? = null
         list.forEachIndexed { index, candidate ->
             val syllable = initialSyllableOf(candidate, singleCharacters) ?: return@forEachIndexed
+            if (topSyllable == null && !candidate.special && !candidate.supplement) {
+                topSyllable = syllable
+            }
             val existing = ranks[syllable]
             if (candidate.supplement) {
                 if (existing == null) ranks[syllable] = GroupRank(0, Double.NEGATIVE_INFINITY, index)
@@ -280,7 +284,8 @@ object PinyinComposer : Composer {
         }
         return ranks.entries
             .sortedWith(
-                compareByDescending<Map.Entry<String, GroupRank>> { it.value.consumed }
+                compareByDescending<Map.Entry<String, GroupRank>> { it.key == topSyllable }
+                    .thenByDescending { it.value.consumed }
                     .thenByDescending { it.value.score }
                     .thenBy { it.value.firstIndex },
             )
@@ -824,9 +829,21 @@ object PinyinComposer : Composer {
         return firstSegLen.coerceIn(1, buffer.length) to null
     }
 
+    private fun hanTier(source: String): Int {
+        val table = HanLevels.table
+        if (table.isEmpty || source.isEmpty()) return 1
+        return when (table.levelOf(source.codePointAt(0))) {
+            1 -> 1
+            2 -> 2
+            3 -> 3
+            else -> 4
+        }
+    }
+
     /**
      * Ensures every leading syllable group in the expanded panel contains the full
-     * single-character inventory for that syllable, ordered by frequency/LM score,
+     * single-character inventory for that syllable, ordered by frequency/LM score
+     * and HanLevels tiering (computed on Simplified source before Traditional conversion),
      * with exact first-syllable buffer consumption so users can pick character by character.
      */
     private fun supplementGroupSingles(
@@ -842,8 +859,10 @@ object PinyinComposer : Composer {
         val groupRanks = LinkedHashMap<String, GroupRank>()
         val groupSingleSpan = HashMap<String, Pair<Int, String?>>()
         val existingSingles = HashMap<String, HashSet<String>>()
+        var topSyllable: String? = null
         base.forEachIndexed { index, cand ->
             val syllable = initialSyllableOf(cand, singleCharacters) ?: return@forEachIndexed
+            if (topSyllable == null && !cand.special) topSyllable = syllable
             val prev = groupRanks[syllable]
             if (prev == null) {
                 groupRanks[syllable] = GroupRank(cand.consumed, cand.score, index)
@@ -864,7 +883,8 @@ object PinyinComposer : Composer {
         } else emptyList()
         val orderedGroups = groupRanks.entries
             .sortedWith(
-                compareByDescending<Map.Entry<String, GroupRank>> { it.value.consumed }
+                compareByDescending<Map.Entry<String, GroupRank>> { it.key == topSyllable }
+                    .thenByDescending { it.value.consumed }
                     .thenByDescending { it.value.score }
                     .thenBy { it.value.firstIndex },
             )
@@ -884,8 +904,11 @@ object PinyinComposer : Composer {
                     }
                 }
             }
-            for (word in CjkDictionaries.pinyin.exact(syllable)) {
-                if (word.codePointCount(0, word.length) != 1) continue
+            val dictSingles = CjkDictionaries.pinyin.exact(syllable)
+                .filter { it.codePointCount(0, it.length) == 1 }
+                .withIndex()
+                .sortedWith(compareBy<IndexedValue<String>> { hanTier(it.value) }.thenBy { it.index })
+            for ((_, word) in dictSingles) {
                 for (form in HanVariant.traditionalForms(word)) {
                     if (form.codePointCount(0, form.length) == 1 && seen.add(form)) {
                         candidates.add(Cand(form, span.first, syllable, word, remainder = span.second, score = Double.NEGATIVE_INFINITY, initialReading = syllable, supplement = true))
@@ -894,7 +917,10 @@ object PinyinComposer : Composer {
                 if (candidates.size >= MAX_GROUP_SINGLE_CHARS) break
             }
             if (candidates.isNotEmpty()) {
-                val rankedExtras = CjkLearning.rank(NAMESPACE, candidates, { it.source }, { it.reading }, { it.text }, { it.consumed })
+                val tiered = candidates.withIndex()
+                    .sortedWith(compareBy<IndexedValue<Cand>> { hanTier(it.value.source) }.thenBy { it.index })
+                    .map { it.value }
+                val rankedExtras = CjkLearning.rank(NAMESPACE, tiered, { it.source }, { it.reading }, { it.text }, { it.consumed })
                 extras.addAll(rankedExtras.take(MAX_GROUP_SINGLE_CHARS))
             }
             if (base.size + extras.size >= EXPANDED_LIMIT) break

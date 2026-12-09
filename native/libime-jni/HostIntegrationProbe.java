@@ -78,6 +78,26 @@ public class HostIntegrationProbe {
         int xinCut = PinyinComposer.INSTANCE.consumedForIndex("xunluan", xinIdx);
         check(xinCut == 3 && "luan".equals(PinyinComposer.INSTANCE.remainderForChoice("xunluan", xinIdx, xinCut, null)),
             "Expected xin consumed=3 / remainder=luan, got " + xinCut);
+        // Verify direct single-syllable ordering puts common characters first (no N-best vs non-N-best score inversion).
+        var xinDirect = PinyinComposer.INSTANCE.candidates("xin", 40);
+        check(xinDirect.size() >= 3 && xinDirect.get(0).equals("新") && xinDirect.get(1).equals("心") && xinDirect.get(2).equals("信"),
+            "Unexpected xin direct order: " + xinDirect.stream().limit(8).toList());
+        var lianDirect = PinyinComposer.INSTANCE.candidates("lian", 40);
+        var lianDirectSingles = lianDirect.stream().filter(s -> s.codePointCount(0, s.length()) == 1).toList();
+        check(lianDirectSingles.size() >= 3 && lianDirectSingles.get(0).equals("连") && lianDirectSingles.get(1).equals("脸") && lianDirectSingles.get(2).equals("练"),
+            "Unexpected lian direct singles: " + lianDirectSingles.stream().limit(8).toList());
+        var zhangDirect = PinyinComposer.INSTANCE.candidates("zhang", 40);
+        check(zhangDirect.size() >= 3 && zhangDirect.get(0).equals("章") && zhangDirect.get(1).equals("张") && zhangDirect.get(2).equals("长"),
+            "Unexpected zhang direct order: " + zhangDirect.stream().limit(8).toList());
+        // Verify glide top-1 candidate's leading syllable always matches expanded top-1 left-rail group.
+        PinyinComposer.INSTANCE.appendGlideStroke(new PinyinGlide.Stroke(0, "liqn", List.of(
+            new PinyinGlide.Alternative("lin", -0.2),
+            new PinyinGlide.Alternative("lian", -0.6))));
+        var glideQuickReads = PinyinComposer.INSTANCE.candidateInitialReadings("liqnbijiaoda", 16);
+        var glideExpGroups = PinyinComposer.INSTANCE.candidateInitialGroups("liqnbijiaoda", expLimit);
+        check(!glideQuickReads.isEmpty() && !glideExpGroups.isEmpty() && glideQuickReads.get(0).equals(glideExpGroups.get(0)),
+            "Glide top-1 reading " + glideQuickReads.get(0) + " != expanded top group " + glideExpGroups);
+        PinyinComposer.INSTANCE.clearGlideStrokes();
         PinyinComposer.INSTANCE.appendGlideStroke(new PinyinGlide.Stroke(0,"nho",List.of(new PinyinGlide.Alternative("nihao",-0.5))));
         choices = PinyinComposer.INSTANCE.candidates("nho",128); index=choices.indexOf("你");
         check(index>=0,"Missing glide prefix: " + choices);
