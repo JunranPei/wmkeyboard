@@ -11,9 +11,12 @@
     <string name="smileboard_candidate_pin_row_subtitle">Keep the current row above the panel when showing more candidates</string>
     <string name="smileboard_candidate_instant_title">Switch candidate panel instantly</string>
     <string name="smileboard_candidate_instant_subtitle">Show candidates and return to the keys without the panel fade</string>
-    <string name="smileboard_language_key_swipe_title">Swipe the language key</string>
-    <string name="smileboard_language_key_swipe_subtitle">Left or up selects the previous layout; right or down selects the next. Turns off "Slide from 🌐 for shortcuts".</string>
-    <string name="smileboard_language_key_swipe_subtitle_conflict">Paused while "Slide from 🌐 for shortcuts" is on; picking a direction turns shortcuts off.</string>
+    <string name="smileboard_language_key_swipe_title">Slide from 🌐 to switch language</string>
+    <string name="smileboard_language_key_swipe_subtitle">Flick 🌐 to switch layout; hold and drag left or right to pick from the list</string>
+    <string name="smileboard_language_key_swipe_subtitle_conflict">Off while Slide from 🌐 for shortcuts is on; turning this on disables shortcuts</string>
+    <string name="smileboard_language_key_swipe_info">Quickly flicking 🌐 switches to the previous or next layout immediately. Holding 🌐 opens the language list; sliding left or right while held moves the selection across the list and releasing switches to the highlighted language. Tap and hold-to-open-list still work. Mutually exclusive with Slide from 🌐 for shortcuts, and off by default.</string>
+    <string name="smileboard_language_key_swipe_direction_title">Flick direction</string>
+    <string name="smileboard_language_key_swipe_direction_subtitle">Directions that trigger quick layout switching on 🌐</string>
     <string name="smileboard_language_key_swipe_off">Off</string>
     <string name="smileboard_language_key_swipe_horizontal">Left and right</string>
     <string name="smileboard_language_key_swipe_vertical">Up and down</string>

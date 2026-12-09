@@ -1942,6 +1942,7 @@ internal fun KeyPressShortcutsSettings(
     val scope = rememberCoroutineScope()
     // Decides which rows the group holds; the rows read everything else.
     val holdActions = settings.watch { it.longPressLetterActions }
+    val languageKeySwipe = settings.watch { it.layoutBehavior.languageKeySwipe }
     SettingsGroup(stringResource(R.string.keypress_shortcuts_group_title)) {
         item {
             ToggleSetting(
@@ -2158,7 +2159,7 @@ internal fun KeyPressShortcutsSettings(
                 default = SettingsDefaults.longPressLetterActions.globeDrag,
             ) { scope.launch { repository.setGlobeDragShortcuts(it) } }
         }
-        languageKeySwipeRow(settings, repository, scope, holdActions.globeDrag)
+        languageKeySwipeRow(languageKeySwipe, repository, scope, holdActions.globeDrag)
         // The keys matter to both gestures, so either one keeps the row.
         if (anyHoldAction || holdActions.globeDrag) {
             item(level = SettingLevel.ADVANCED) { HoldShortcutLettersSetting(repository, holdActions) }

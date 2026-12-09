@@ -30877,6 +30877,14 @@ internal fun KeyButton(
                 current = layoutId,
                 anchor = LocalLanguageAnchor.current.value,
                 onSelect = onLayoutSelect,
+                isPickerOpen = { showLanguagePicker },
+                onPickerHighlight = { pickerDragIndex = it },
+                onPickerCommit = { selected ->
+                    showLanguagePicker = false
+                    pickerDragIndex = null
+                    if (selected != layoutId) onLayoutSelect(selected)
+                },
+                onStepHaptic = onKeyPress,
             )
             .then(
                 Modifier.pointerInputKey(

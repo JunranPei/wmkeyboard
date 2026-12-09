@@ -11,9 +11,12 @@
     <string name="smileboard_candidate_pin_row_subtitle">展开更多候选时，首行留在原位，其余候选显示在下方</string>
     <string name="smileboard_candidate_instant_title">候选面板立即切换</string>
     <string name="smileboard_candidate_instant_subtitle">展开候选及恢复键盘时直接切换，关闭面板淡出效果</string>
-    <string name="smileboard_language_key_swipe_title">语言键滑动切换</string>
-    <string name="smileboard_language_key_swipe_subtitle">左滑或上滑切到上一个布局，右滑或下滑切到下一个；与“从 🌐 滑动以查看快捷键”互斥，保留点按与长按</string>
-    <string name="smileboard_language_key_swipe_subtitle_conflict">因已开启“从 🌐 滑动以查看快捷键”，当前已停用；选择任一滑动方向将自动关闭前者</string>
+    <string name="smileboard_language_key_swipe_title">从 🌐 滑动以切换语言</string>
+    <string name="smileboard_language_key_swipe_subtitle">轻划直接切换布局；按住弹出语言列表后左右滑动选择</string>
+    <string name="smileboard_language_key_swipe_subtitle_conflict">因已开启“从 🌐 滑动以查看快捷键”而停用；开启此项将自动关闭前者</string>
+    <string name="smileboard_language_key_swipe_info">在 🌐 键上轻划可直接切换到上一个或下一个布局（左/上为上一个，右/下为下一个）。按住 🌐 弹出语言列表后，手指左右滑动可实时切换列表选中项，松手即切换到选中的语言。轻点与按住不划仍保留原有行为。此项与“从 🌐 滑动以查看快捷键”互斥，默认关闭。</string>
+    <string name="smileboard_language_key_swipe_direction_title">轻划方向</string>
+    <string name="smileboard_language_key_swipe_direction_subtitle">轻划 🌐 时响应的滑动方向</string>
     <string name="smileboard_language_key_swipe_off">关闭</string>
     <string name="smileboard_language_key_swipe_horizontal">左右滑动</string>
     <string name="smileboard_language_key_swipe_vertical">上下滑动</string>
