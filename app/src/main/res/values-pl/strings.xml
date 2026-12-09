@@ -123,7 +123,7 @@
     <string name="about_follow_title">Obserwuj klawiaturę WM</string>
     <string name="about_free_software_body">Klawiatura WM to wolne oprogramowanie. Możesz z niego korzystać, zmieniać je i udostępniać innym. Musisz zachować informację o prawach autorskich oraz tekst licencji.</string>
     <string name="about_launcher_name_info">To zmienia tylko nazwę pod ikoną, w szufladzie aplikacji i na ekranie głównym. Wszędzie indziej, np. w ustawieniach aplikacji Android, na liście klawiatur i w sklepach z aplikacjami, aplikacja zachowuje swoją pełną nazwę. Jeśli otworzyłeś aplikację z jej ikony, ten ekran otworzy się ponownie po zmianie nazwy. Twój launcher może potrzebować kilku sekund, aby wyświetlić nową nazwę. Jeśli ikona zniknie z ekranu głównego, dodaj ją ponownie z szuflady aplikacji.</string>
-    <string name="about_launcher_name_subtitle">Pokaż „WMK CE” pod ikoną aplikacji, zamiast „WM Keyboard”</string>
+    <string name="about_launcher_name_subtitle">Pokaż „SmileBoard” pod ikoną aplikacji, zamiast „WM SmileBoard”</string>
     <string name="about_launcher_name_title">Krótka nazwa aplikacji</string>
     <string name="about_launcher_shown_info">Wyłącz to, aby usunąć ikonę. Klawiatura nadal działa, a te ustawienia są wciąż dostępne za jednym dotknięciem: klawisz ustawień na klawiaturze, wpis klawiatury w ustawieniach klawiatury Androida lub link do ustawień. Skróty dostępne po długim naciśnięciu ikony również znikają. W systemie Android 10 i nowszym Android może przywrócić ikonę otwierającą stronę informacji o aplikacji, ponieważ robi to dla każdej zainstalowanej aplikacji, która nie ma własnej ikony. Tylko aplikacje dostarczone z telefonem są od tego wolne. Aby zatrzymać to dla każdej aplikacji, uruchom polecenie adb shell settings put global show_hidden_icon_apps_enabled 0 z komputera.</string>
     <string name="about_launcher_shown_subtitle">Ikona aplikacji w szufladzie aplikacji i na ekranie głównym</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Motywy</string>
     <string name="ai_chat_picture_desc">Zdjęcie</string>
     <string name="ai_chat_picture_remove_desc">Usuń zdjęcie</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts lub zaimportuj własny plik czcionki</string>
     <string name="appearance_font_title">Czcionka klawiatury</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Naciśnij okrągły przycisk na mostku, a następnie dotknij „Sparuj” w ciągu trzydziestu sekund. Mostek przekaże klawiaturze własny klucz.</string>
     <string name="hue_paired">Sparowano. Certyfikat mostka jest przypięty: inny mostek pod tym adresem zostanie odrzucony.</string>
     <string name="imagegen_module_title">Generator naklejek</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">To jest talia Anki. Aplikacja przekształca ją w pakiet słownictwa.</string>
     <string name="import_anki_title">Zaimportować fiszki?</string>
     <string name="import_api_keys_note">Plik zawiera klucze API. Zastępują one klucze ustawione tutaj.</string>

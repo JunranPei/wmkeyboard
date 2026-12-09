@@ -123,7 +123,7 @@
     <string name="about_follow_title">Стежити за WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard — це вільне програмне забезпечення. Ви можете використовувати його, змінювати та передавати іншим людям. Ви повинні зберігати повідомлення про авторські права та текст ліцензії разом із ним.</string>
     <string name="about_launcher_name_info">Це змінює лише назву під значком у меню програм та на головному екрані. В інших місцях, як-от у налаштуваннях Android, списку клавіатур та магазинах програм, програма зберігає свою повну назву. Якщо ви відкрили програму через її значок, цей екран відкриється знову, коли ви зміните назву. Вашому лаунчеру може знадобитися кілька секунд, щоб відобразити нову назву. Якщо значок зник з головного екрана, додайте його знову з меню програм.</string>
-    <string name="about_launcher_name_subtitle">Показувати \"WMK CE\" під іконкою додатка, а не \"WM Keyboard Community Edition\"</string>
+    <string name="about_launcher_name_subtitle">Показувати \"SmileBoard\" під іконкою додатка, а не \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Коротка назва програми</string>
     <string name="about_launcher_shown_info">Вимкніть це, щоб приховати іконку. Клавіатура продовжуватиме працювати, а ці налаштування залишаться доступними в один дотик: клавіша налаштувань на клавіатурі, розділ клавіатури в налаштуваннях Android або посилання на налаштування. Ярлики при тривалому натисканні на іконку також зникнуть. В Android 10 і новіших версіях Android може автоматично додати іконку, що відкриває сторінку відомостей про програму, оскільки так відбувається для будь-якої встановленої програми, що не має власної іконки. Лише системні програми, встановлені на телефоні від початку, можуть уникнути цього. Щоб зупинити це для всіх програм, запустіть adb shell settings put global show_hidden_icon_apps_enabled 0 з комп’ютера.</string>
     <string name="about_launcher_shown_subtitle">Значок програми в меню програм і на головному екрані</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Теми</string>
     <string name="ai_chat_picture_desc">Зображення</string>
     <string name="ai_chat_picture_remove_desc">Видалити зображення</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts або імпорт власного файлу шрифту</string>
     <string name="appearance_font_title">Шрифт клавіатури</string>
     <plurals name="appearance_icons_changed_count">
@@ -3538,7 +3538,7 @@
     <string name="hue_pair_subtitle">Натисніть круглу кнопку на мосту, а потім натисніть «З\'єднати» протягом тридцяти секунд. Міст надасть клавіатурі власний ключ.</string>
     <string name="hue_paired">З\'єднано. Сертифікат моста закріплено: інший міст за цією адресою буде відхилено.</string>
     <string name="imagegen_module_title">Генератор стікерів</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Це колода Anki. Додаток перетворює її на словниковий пакет.</string>
     <string name="import_anki_title">Імпортувати картки?</string>
     <string name="import_api_keys_note">Файл містить ключі API. Вони замінять ключі, які ви встановили тут.</string>

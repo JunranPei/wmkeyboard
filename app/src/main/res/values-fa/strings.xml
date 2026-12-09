@@ -123,7 +123,7 @@
     <string name="about_follow_title">دنبال کردن صفحه‌کلید WM</string>
     <string name="about_free_software_body">WM Keyboard یک نرم‌افزار آزاد است. شما می‌توانید از آن استفاده کنید، آن را تغییر دهید و به دیگران بدهید. شما باید اعلامیه حق تکثیر و متن مجوز را همراه آن حفظ کنید.</string>
     <string name="about_launcher_name_info">این فقط نام زیر آیکون را در کشوی برنامه و صفحه اصلی شما تغییر می‌دهد. در همه جای دیگر، مانند تنظیمات برنامه اندروید، فهرست صفحه‌کلید و فروشگاه‌های برنامه، برنامه نام کامل خود را حفظ می‌کند. اگر برنامه را از آیکون آن باز کرده‌اید، با تغییر نام، این صفحه دوباره باز می‌شود. لانچر شما ممکن است چند ثانیه طول بکشد تا نام جدید را نشان دهد. اگر آیکون از صفحه اصلی شما حذف شد، دوباره آن را از کشوی برنامه اضافه کنید.</string>
-    <string name="about_launcher_name_subtitle">نمایش «WMK CE» زیر آیکون برنامه، به جای «WM Keyboard»</string>
+    <string name="about_launcher_name_subtitle">نمایش «SmileBoard» زیر آیکون برنامه، به جای «WM SmileBoard»</string>
     <string name="about_launcher_name_title">نام کوتاه برنامه</string>
     <string name="about_launcher_shown_info">این گزینه را خاموش کنید تا آیکون حذف شود. صفحه‌کلید همچنان کار می‌کند و این تنظیمات همچنان با یک ضربه در دسترس هستند: کلید تنظیمات روی صفحه‌کلید، ورودی صفحه‌کلید در تنظیمات صفحه‌کلید اندروید، یا یک لینک تنظیمات. میانبرهای فشار طولانی روی آیکون نیز همراه آن حذف می‌شوند. در اندروید ۱۰ و جدیدتر، اندروید ممکن است آیکونی را جایگزین کند که صفحه اطلاعات برنامه را باز می‌کند، زیرا این کار را برای هر برنامه نصب‌شده‌ای که آیکون اختصاصی ندارد انجام می‌دهد. فقط برنامه‌هایی که همراه گوشی ارائه شده‌اند از این موضوع مستثنی هستند. برای متوقف کردن این کار برای همه برنامه‌ها، دستور adb shell settings put global show_hidden_icon_apps_enabled 0 را از طریق رایانه اجرا کنید.</string>
     <string name="about_launcher_shown_subtitle">آیکون برنامه در کشوی برنامه‌ها و صفحه اصلی شما</string>
@@ -475,7 +475,7 @@
     <string name="addon_use_target_theme_label">تم‌ها</string>
     <string name="ai_chat_picture_desc">تصویر</string>
     <string name="ai_chat_picture_remove_desc">حذف تصویر</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">فونت‌های گوگل، یا وارد کردن فایل فونت شخصی خود</string>
     <string name="appearance_font_title">قلم صفحه‌کلید</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">دکمه گرد روی پل را فشار دهید، سپس ظرف سی ثانیه روی جفت‌سازی ضربه بزنید. پل یک کلید اختصاصی به صفحه‌کلید می‌دهد.</string>
     <string name="hue_paired">جفت شد. گواهی پل متصل شده است: از اتصال به پل متفاوت در این آدرس خودداری خواهد شد.</string>
     <string name="imagegen_module_title">تولیدکننده استیکر</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">این یک دسته کارت Anki است. برنامه آن را به یک بسته واژگان تبدیل می‌کند.</string>
     <string name="import_anki_title">فلش‌کارت‌ها وارد شوند؟</string>
     <string name="import_api_keys_note">این فایل دارای کلیدهای API است. آن‌ها جایگزین کلیدهایی می‌شوند که در اینجا تنظیم کرده‌اید.</string>

@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM கீபோர்டைப் பின்தொடரவும்</string>
     <string name="about_free_software_body">WM கீபோர்டு ஒரு இலவச மென்பொருள். நீங்கள் இதைப் பயன்படுத்தலாம், மாற்றலாம் மற்றும் பிறருக்கு வழங்கலாம். பதிப்புரிமை அறிவிப்பையும் உரிம உரையையும் இதனுடன் வைத்திருக்க வேண்டும்.</string>
     <string name="about_launcher_name_info">இது உங்கள் செயலி டிராயர் மற்றும் முகப்புத் திரையில் உள்ள ஐகானின் கீழ் உள்ள பெயரை மட்டுமே மாற்றும். ஆண்ட்ராய்டு செயலி அமைப்புகள், விசைப்பலகை பட்டியல் மற்றும் செயலி அங்காடிகள் போன்ற பிற இடங்களில், செயலி அதன் முழுப் பெயரையே வைத்திருக்கும். நீங்கள் ஐகானிலிருந்து செயலியைத் திறந்திருந்தால், பெயரை மாற்றும்போது இந்தத் திரை மீண்டும் திறக்கும். புதிய பெயரைக் காட்ட உங்கள் லான்ச்சருக்குச் சில நொடிகள் ஆகலாம். ஐகான் உங்கள் முகப்புத் திரையிலிருந்து மறைந்துவிட்டால், செயலி டிராயரிலிருந்து அதை மீண்டும் சேர்க்கவும்.</string>
-    <string name="about_launcher_name_subtitle">\"WM Keyboard\" என்பதற்குப் பதிலாக, ஆப் ஐகானின் கீழ் \"WMK CE\" என்பதைக் காட்டவும்</string>
+    <string name="about_launcher_name_subtitle">\"WM SmileBoard\" என்பதற்குப் பதிலாக, ஆப் ஐகானின் கீழ் \"SmileBoard\" என்பதைக் காட்டவும்</string>
     <string name="about_launcher_name_title">குறுகிய ஆப் பெயர்</string>
     <string name="about_launcher_shown_info">ஐகானை அகற்ற இதை முடக்கவும். விசைப்பலகை தொடர்ந்து செயல்படும், மேலும் இந்த அமைப்புகளை ஒரு தட்டலில் அணுகலாம்: விசைப்பலகையில் உள்ள அமைப்புகள் கீ, ஆண்ட்ராய்டு விசைப்பலகை அமைப்புகளில் உள்ள விசைப்பலகை உள்ளீடு அல்லது அமைப்புகள் இணைப்பு. ஐகானில் உள்ள லாங்-பிரஸ் குறுக்குவழிகளும் அதனுடன் சென்றுவிடும். ஆண்ட்ராய்டு 10 மற்றும் அதற்குப் பிந்தைய பதிப்புகளில், ஆண்ட்ராய்டு ஆப்ஸ் தகவல் பக்கத்தைத் திறக்கும் ஐகானை மீண்டும் வைக்கலாம், ஏனெனில் சொந்த ஐகான் இல்லாத ஒவ்வொரு நிறுவப்பட்ட ஆப்ஸிற்கும் அது அவ்வாறே செய்யும். தொலைபேசியுடன் வந்த ஆப்ஸ் மட்டுமே இதிலிருந்து தப்பும். ஒவ்வொரு ஆப்ஸிற்கும் இதை நிறுத்த, கணினியிலிருந்து adb shell settings put global show_hidden_icon_apps_enabled 0 என்பதை இயக்கவும்.</string>
     <string name="about_launcher_shown_subtitle">உங்கள் ஆப்ஸ் டிராயர் மற்றும் முகப்புத் திரையில் உள்ள ஆப்ஸ் ஐகான்</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">தீம்கள்</string>
     <string name="ai_chat_picture_desc">படம்</string>
     <string name="ai_chat_picture_remove_desc">படத்தை நீக்கவும்</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google எழுத்துருக்கள், அல்லது உங்கள் சொந்த எழுத்துரு கோப்பை இறக்குமதி செய்யவும்</string>
     <string name="appearance_font_title">விசைப்பலகை எழுத்துரு</string>
     <plurals name="appearance_icons_changed_count">
@@ -3532,7 +3532,7 @@
     <string name="hue_pair_subtitle">பிரிட்ஜில் உள்ள வட்ட பொத்தானை அழுத்தவும், பின்னர் முப்பது வினாடிகளுக்குள் இணைக்கவும் என்பதைத் தட்டவும். பிரிட்ஜ் விசைப்பலகைக்கு அதன் சொந்த விசையை வழங்குகிறது.</string>
     <string name="hue_paired">இணைக்கப்பட்டது. பிரிட்ஜின் சான்றிதழ் பின் செய்யப்பட்டுள்ளது: இந்த முகவரியில் உள்ள வேறு ஒரு பிரிட்ஜ் நிராகரிக்கப்படும்.</string>
     <string name="imagegen_module_title">ஸ்டிக்கர் ஜெனரேட்டர்</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">இது ஒரு Anki டெக். ஆப் இதை ஒரு சொல்லகராதி தொகுப்பாக மாற்றுகிறது.</string>
     <string name="import_anki_title">பிளாஷ் கார்டுகளை இறக்குமதி செய்யவா?</string>
     <string name="import_api_keys_note">அந்தக் கோப்பில் API சாவிகள் உள்ளன. அவை நீங்கள் இங்கே அமைத்த சாவிகளை மாற்றியமைக்கும்.</string>

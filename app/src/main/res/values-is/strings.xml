@@ -119,7 +119,7 @@
     <string name="about_follow_title">Fylgdu WM lyklaborðinu</string>
     <string name="about_free_software_body">WM Keyboard er frjáls hugbúnaður. Þú getur notað hann, breytt honum og gefið hann öðrum. Þú verður að halda höfundarréttartilkynningunni og leyfistextanum með honum.</string>
     <string name="about_launcher_name_info">Þetta breytir aðeins nafninu undir táknmyndinni, í forritaskúffunni og á heimaskjánum. Alls staðar annars staðar, svo sem í Android forritastillingum, lyklaborðslistanum og forritabúðunum, heldur forritið fullu nafni sínu. Ef þú opnaðir forritið frá táknmynd þess, opnast þessi skjár aftur þegar þú breytir nafninu. Ræsiforritið þitt gæti tekið nokkrar sekúndur að sýna nýja nafnið. Ef táknmyndin hverfur af heimaskjánum, bættu henni við aftur úr forritaskúffunni.</string>
-    <string name="about_launcher_name_subtitle">Sýna „WMK CE“ undir forritstákninu, ekki „WM Keyboard“</string>
+    <string name="about_launcher_name_subtitle">Sýna „SmileBoard“ undir forritstákninu, ekki „WM SmileBoard“</string>
     <string name="about_launcher_name_title">Stutt nafn á forriti</string>
     <string name="about_launcher_shown_info">Slökktu á þessu til að fjarlægja táknmyndina. Lyklaborðið heldur áfram að virka og þessar stillingar eru enn aðeins einum smelli í burtu: stillingarlykillinn á lyklaborðinu, færslan fyrir lyklaborðið í Android-stillingum eða stillingatengill. Flýtileiðir með löngum ýtingum á táknmyndinni hverfa með henni. Á Android 10 og nýrri gæti Android sett aftur inn táknmynd sem opnar upplýsingasíðu forritsins, þar sem það gerir það fyrir öll uppsett forrit sem hafa ekki eigin táknmynd. Aðeins forrit sem fylgdu símanum sleppa við þetta. Til að stöðva þetta fyrir öll forrit, keyrðu adb shell settings put global show_hidden_icon_apps_enabled 0 úr tölvu.</string>
     <string name="about_launcher_shown_subtitle">Forritstáknið í forritaskúffunni og á heimaskjánum</string>
@@ -469,7 +469,7 @@
     <string name="addon_use_target_theme_label">Þemu</string>
     <string name="ai_chat_picture_desc">Mynd</string>
     <string name="ai_chat_picture_remove_desc">Fjarlægja myndina</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts, eða flyttu inn þína eigin leturskrá</string>
     <string name="appearance_font_title">Leturgerð lyklaborðs</string>
     <plurals name="appearance_icons_changed_count">
@@ -3528,7 +3528,7 @@
     <string name="hue_pair_subtitle">Ýttu á hringlaga hnappinn á brúnni og bankaðu síðan á Pörun innan þrjátíu sekúndna. Brúin gefur lyklaborðinu sinn eigin lykil.</string>
     <string name="hue_paired">Pöruð. Skilríki brúarinnar eru læst: annarri brú á þessu vistfangi verður hafnað.</string>
     <string name="imagegen_module_title">Límmiðaframleiðandi</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Þetta er Anki-stokkur. Forritið breytir honum í orðaforðapakka.</string>
     <string name="import_anki_title">Flytja inn spjaldkort?</string>
     <string name="import_api_keys_note">Skráin inniheldur API-lykla. Þeir koma í stað lyklanna sem þú stilltir hér.</string>

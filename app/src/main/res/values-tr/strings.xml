@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM Keyboard\'u Takip Et</string>
     <string name="about_free_software_body">WM Keyboard özgür bir yazılımdır. Onu kullanabilir, değiştirebilir ve başkalarına verebilirsiniz. Telif hakkı bildirimini ve lisans metnini onunla birlikte saklamanız gerekir.</string>
     <string name="about_launcher_name_info">Bu, yalnızca uygulama çekmecenizde ve ana ekranınızda simgenin altındaki adı değiştirir. Android uygulama ayarları, klavye listesi ve uygulama mağazaları gibi diğer her yerde uygulama tam adını korur. Uygulamayı simgesinden açtıysanız, adı değiştirdiğinizde bu ekran tekrar açılır. Başlatıcınızın yeni adı göstermesi birkaç saniye sürebilir. Simge ana ekranınızdan kaybolursa, uygulama çekmecesinden tekrar ekleyin.</string>
-    <string name="about_launcher_name_subtitle">Uygulama simgesinin altında \"WM Keyboard Community Edition\" yerine \"WMK CE\" göster</string>
+    <string name="about_launcher_name_subtitle">Uygulama simgesinin altında \"WM SmileBoard\" yerine \"SmileBoard\" göster</string>
     <string name="about_launcher_name_title">Kısa uygulama adı</string>
     <string name="about_launcher_shown_info">Simgesini kaldırmak için bunu kapatın. Klavye çalışmaya devam eder ve bu ayarlara yine bir dokunuşla ulaşılabilir: klavyedeki ayarlar tuşu, Android\'in klavye ayarlarındaki klavye girişi veya bir ayarlar bağlantısı. Simge üzerindeki uzun basma kısayolları da onunla birlikte gider. Android 10 ve daha yeni sürümlerde, Android kendi simgesi olmayan her yüklü uygulama için yaptığı gibi, bunun yerine Uygulama bilgileri sayfasını açan bir simge koyabilir. Sadece telefonla birlikte gelen uygulamalar bundan kaçar. Bunu her uygulama için durdurmak istiyorsanız, bir bilgisayardan adb shell settings put global show_hidden_icon_apps_enabled 0 komutunu çalıştırın.</string>
     <string name="about_launcher_shown_subtitle">Uygulama çekmecenizdeki ve ana ekranınızdaki uygulama simgesi</string>
@@ -471,7 +471,7 @@
     <string name="addon_use_target_theme_label">Temalar</string>
     <string name="ai_chat_picture_desc">Resim</string>
     <string name="ai_chat_picture_remove_desc">Resmi kaldır</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Yazı Tipleri veya kendi yazı tipi dosyanızı içe aktarın</string>
     <string name="appearance_font_title">Klavye yazı tipi</string>
     <plurals name="appearance_icons_changed_count">
@@ -3529,7 +3529,7 @@
     <string name="hue_pair_subtitle">Köprü üzerindeki yuvarlak düğmeye basın, ardından otuz saniye içinde Eşleştir\'e dokunun. Köprü, klavyeye kendine ait bir anahtar verir.</string>
     <string name="hue_paired">Eşleştirildi. Köprünün sertifikası sabitlendi: bu adresteki farklı bir köprü reddedilecektir.</string>
     <string name="imagegen_module_title">Çıkartma oluşturucu</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Bu bir Anki destesi. Uygulama bunu bir kelime bilgisi paketine dönüştürür.</string>
     <string name="import_anki_title">Bilgi kartları içe aktarılsın mı?</string>
     <string name="import_api_keys_note">Dosya API anahtarlarını içeriyor. Bunlar, burada ayarladığınız anahtarların yerini alır.</string>

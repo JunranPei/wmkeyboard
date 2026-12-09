@@ -1,5 +1,5 @@
 <resources>
-    <string name="smileboard_fork_attribution">WM 键盘社区版（SmileBoard fork），基于 Wasi Master 的 WM Keyboard。上游源码：https://github.com/wasi-master/wmkeyboard。保留原作者版权声明和 MIT 许可文本。</string>
+    <string name="smileboard_fork_attribution">WM SmileBoard，基于 Wasi Master 的 WM Keyboard。上游源码：https://github.com/wasi-master/wmkeyboard。保留原作者版权声明和 MIT 许可文本。</string>
     <string name="smileboard_pinyin_decoder_title">拼音解码方式</string>
     <string name="smileboard_pinyin_decoder_subtitle">用于内置全拼，共用词库与学习记录</string>
     <string name="smileboard_pinyin_decoder_standard">原版</string>

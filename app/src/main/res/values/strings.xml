@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <!-- The launcher label when About › Short app name is on (#140). A name,
          not a word, so no language translates it. -->
-    <string name="app_name_short" translatable="false">WMK CE</string>
+    <string name="app_name_short" translatable="false">SmileBoard</string>
     <!-- Digital Asset Links statement read by Chrome for
          navigator.getInstalledRelatedApps() on the docs site. The site is
          DOCS_URL in AboutScreens.kt; change both together.
@@ -15,7 +15,7 @@
          this app vouching for itself and Chrome reports the app as missing.
          The site file stays where it is; it answers the other direction. -->
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://wmkeyboard.pages.dev\"}}, {\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://wmkeyboard.app\"}}]</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <!-- Android's name for the keyboard as a spell checker (#511), under the
          system's spell checker setting. -->
     <string name="spell_checker_name">WM Keyboard spell checker</string>

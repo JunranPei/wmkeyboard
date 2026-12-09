@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM ಕೀಬೋರ್ಡ್ ಅನ್ನು ಅನುಸರಿಸಿ</string>
     <string name="about_free_software_body">WM ಕೀಬೋರ್ಡ್ ಉಚಿತ ಸಾಫ್ಟ್‌ವೇರ್ ಆಗಿದೆ. ನೀವು ಇದನ್ನು ಬಳಸಬಹುದು, ಬದಲಾಯಿಸಬಹುದು ಮತ್ತು ಇತರರಿಗೆ ನೀಡಬಹುದು. ನೀವು ಹಕ್ಕುಸ್ವಾಮ್ಯ ಸೂಚನೆ ಮತ್ತು ಪರವಾನಗಿ ಪಠ್ಯವನ್ನು ಅದರೊಂದಿಗೆ ಇಟ್ಟುಕೊಳ್ಳಬೇಕು.</string>
     <string name="about_launcher_name_info">ಇದು ನಿಮ್ಮ ಆ್ಯಪ್ ಡ್ರಾಯರ್ ಮತ್ತು ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿರುವ ಐಕಾನ್‌ನ ಕೆಳಗಿನ ಹೆಸರನ್ನು ಮಾತ್ರ ಬದಲಾಯಿಸುತ್ತದೆ. ಆಂಡ್ರಾಯ್ಡ್ ಆ್ಯಪ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳು, ಕೀಬೋರ್ಡ್ ಪಟ್ಟಿ ಮತ್ತು ಆ್ಯಪ್ ಸ್ಟೋರ್‌ಗಳಂತಹ ಬೇರೆಲ್ಲಾ ಕಡೆಗಳಲ್ಲಿ, ಆ್ಯಪ್ ತನ್ನ ಪೂರ್ಣ ಹೆಸರನ್ನು ಉಳಿಸಿಕೊಳ್ಳುತ್ತದೆ. ನೀವು ಐಕಾನ್‌ನಿಂದ ಆ್ಯಪ್ ತೆರೆದಿದ್ದರೆ, ನೀವು ಹೆಸರನ್ನು ಬದಲಾಯಿಸಿದಾಗ ಈ ಪರದೆಯು ಮತ್ತೆ ತೆರೆಯುತ್ತದೆ. ಹೊಸ ಹೆಸರನ್ನು ತೋರಿಸಲು ನಿಮ್ಮ ಲಾಂಚರ್ ಕೆಲವು ಸೆಕೆಂಡುಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳಬಹುದು. ಐಕಾನ್ ನಿಮ್ಮ ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಿಂದ ಹೋದರೆ, ಆ್ಯಪ್ ಡ್ರಾಯರ್‌ನಿಂದ ಅದನ್ನು ಮತ್ತೆ ಸೇರಿಸಿ.</string>
-    <string name="about_launcher_name_subtitle">\"WM Keyboard\" ಬದಲಿಗೆ ಆ್ಯಪ್ ಐಕಾನ್ ಅಡಿಯಲ್ಲಿ \"WMK CE\" ಎಂದು ತೋರಿಸಿ</string>
+    <string name="about_launcher_name_subtitle">\"WM SmileBoard\" ಬದಲಿಗೆ ಆ್ಯಪ್ ಐಕಾನ್ ಅಡಿಯಲ್ಲಿ \"SmileBoard\" ಎಂದು ತೋರಿಸಿ</string>
     <string name="about_launcher_name_title">ಸಂಕ್ಷಿಪ್ತ ಆ್ಯಪ್ ಹೆಸರು</string>
     <string name="about_launcher_shown_info">ಐಕಾನ್ ತೆಗೆದುಹಾಕಲು ಇದನ್ನು ಆಫ್ ಮಾಡಿ. ಕೀಬೋರ್ಡ್ ಕೆಲಸ ಮಾಡುವುದನ್ನು ಮುಂದುವರಿಸುತ್ತದೆ, ಮತ್ತು ಈ ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಇನ್ನೂ ಒಂದು ಟ್ಯಾಪ್ ದೂರದಲ್ಲಿವೆ: ಕೀಬೋರ್ಡ್‌ನಲ್ಲಿರುವ ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಕೀ, ಆಂಡ್ರಾಯ್ಡ್‌ನ ಕೀಬೋರ್ಡ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಕೀಬೋರ್ಡ್‌ನ ಎಂಟ್ರಿ, ಅಥವಾ ಸೆಟ್ಟಿಂಗ್‌ಗಳ ಲಿಂಕ್. ಐಕಾನ್ ಮೇಲಿನ ಲಾಂಗ್-ಪ್ರೆಸ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು ಅದರೊಂದಿಗೆ ಹೋಗುತ್ತವೆ. ಆಂಡ್ರಾಯ್ಡ್ 10 ಮತ್ತು ಹೊಸ ಆವೃತ್ತಿಗಳಲ್ಲಿ, ಆಂಡ್ರಾಯ್ಡ್ ಬದಲಿಗೆ ಆಪ್ ಇನ್ಫೋ ಪುಟವನ್ನು ತೆರೆಯುವ ಐಕಾನ್ ಅನ್ನು ಮರಳಿ ಹಾಕಬಹುದು, ಏಕೆಂದರೆ ಅದು ತನ್ನದೇ ಆದ ಐಕಾನ್ ಇಲ್ಲದ ಪ್ರತಿ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿದ ಆಪ್‌ಗೆ ಹಾಗೆ ಮಾಡುತ್ತದೆ. ಫೋನ್‌ನೊಂದಿಗೆ ಬಂದ ಆಪ್‌ಗಳು ಮಾತ್ರ ಇದರಿಂದ ತಪ್ಪಿಸಿಕೊಳ್ಳುತ್ತವೆ. ಪ್ರತಿ ಆಪ್‌ಗೆ ಇದನ್ನು ನಿಲ್ಲಿಸಲು, ಕಂಪ್ಯೂಟರ್‌ನಿಂದ adb shell settings put global show_hidden_icon_apps_enabled 0 ಅನ್ನು ರನ್ ಮಾಡಿ.</string>
     <string name="about_launcher_shown_subtitle">ನಿಮ್ಮ ಆ್ಯಪ್ ಡ್ರಾಯರ್ ಮತ್ತು ಹೋಮ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿರುವ ಆ್ಯಪ್ ಐಕಾನ್</string>
@@ -477,7 +477,7 @@
     <string name="addon_use_target_theme_label">ಥೀಮ್‌ಗಳು</string>
     <string name="ai_chat_picture_desc">ಚಿತ್ರ</string>
     <string name="ai_chat_picture_remove_desc">ಚಿತ್ರವನ್ನು ತೆಗೆದುಹಾಕಿ</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google ಫಾಂಟ್‌ಗಳು, ಅಥವಾ ನಿಮ್ಮ ಸ್ವಂತ ಫಾಂಟ್ ಫೈಲ್ ಅನ್ನು ಆಮದು ಮಾಡಿಕೊಳ್ಳಿ</string>
     <string name="appearance_font_title">ಕೀಬೋರ್ಡ್ ಫಾಂಟ್</string>
     <plurals name="appearance_icons_changed_count">
@@ -3538,7 +3538,7 @@
     <string name="hue_pair_subtitle">ಬ್ರಿಡ್ಜ್‌ನಲ್ಲಿರುವ ದುಂಡಗಿನ ಬಟನ್ ಒತ್ತಿ, ನಂತರ ಮೂವತ್ತು ಸೆಕೆಂಡುಗಳ ಒಳಗೆ \'ಜೋಡಿಸಿ\' ಟ್ಯಾಪ್ ಮಾಡಿ. ಬ್ರಿಡ್ಜ್ ಕೀಬೋರ್ಡ್‌ಗೆ ತನ್ನದೇ ಆದ ಕೀಯನ್ನು ನೀಡುತ್ತದೆ.</string>
     <string name="hue_paired">ಜೋಡಿಸಲಾಗಿದೆ. ಬ್ರಿಡ್ಜ್‌ನ ಪ್ರಮಾಣಪತ್ರವನ್ನು ಪಿನ್ ಮಾಡಲಾಗಿದೆ: ಈ ವಿಳಾಸದಲ್ಲಿರುವ ಬೇರೆ ಬ್ರಿಡ್ಜ್ ಅನ್ನು ನಿರಾಕರಿಸಲಾಗುತ್ತದೆ.</string>
     <string name="imagegen_module_title">ಸ್ಟಿಕ್ಕರ್ ಜನರೇಟರ್</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">ಇದು Anki ಡೆಕ್ ಆಗಿದೆ. ಆ್ಯಪ್ ಇದನ್ನು ಶಬ್ದಕೋಶದ ಪ್ಯಾಕ್ ಆಗಿ ಪರಿವರ್ತಿಸುತ್ತದೆ.</string>
     <string name="import_anki_title">ಫ್ಲ್ಯಾಶ್‌ಕಾರ್ಡ್‌ಗಳನ್ನು ಆಮದು ಮಾಡಿಕೊಳ್ಳಬೇಕೆ?</string>
     <string name="import_api_keys_note">ಫೈಲ್ API ಕೀಗಳನ್ನು ಹೊಂದಿದೆ. ಅವು ನೀವು ಇಲ್ಲಿ ಹೊಂದಿಸಿರುವ ಕೀಗಳನ್ನು ಬದಲಾಯಿಸುತ್ತವೆ.</string>

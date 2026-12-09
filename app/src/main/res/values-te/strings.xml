@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM కీబోర్డ్‌ను అనుసరించండి</string>
     <string name="about_free_software_body">WM కీబోర్డ్ ఉచిత సాఫ్ట్‌వేర్. మీరు దీన్ని ఉపయోగించవచ్చు, మార్చవచ్చు మరియు ఇతర వ్యక్తులకు ఇవ్వవచ్చు. మీరు కాపీరైట్ నోటీసును మరియు లైసెన్స్ వచనాన్ని దానితో పాటు ఉంచాలి.</string>
     <string name="about_launcher_name_info">ఇది మీ యాప్ డ్రాయర్ మరియు హోమ్ స్క్రీన్‌లోని ఐకాన్ కింద ఉన్న పేరును మాత్రమే మారుస్తుంది. ఆండ్రాయిడ్ యాప్ సెట్టింగ్‌లు, కీబోర్డ్ జాబితా మరియు యాప్ స్టోర్‌ల వంటి ఇతర చోట్ల, యాప్ దాని పూర్తి పేరునే కలిగి ఉంటుంది. మీరు యాప్‌ను దాని ఐకాన్ నుండి తెరిచినట్లయితే, మీరు పేరు మార్చినప్పుడు ఈ స్క్రీన్ మళ్ళీ తెరుచుకుంటుంది. మీ లాంచర్ కొత్త పేరును చూపించడానికి కొన్ని సెకన్లు పట్టవచ్చు. ఒకవేళ ఐకాన్ మీ హోమ్ స్క్రీన్ నుండి తొలగిపోతే, యాప్ డ్రాయర్ నుండి దాన్ని మళ్ళీ జోడించండి.</string>
-    <string name="about_launcher_name_subtitle">యాప్ ఐకాన్ కింద \"WM Keyboard\" అని కాకుండా \"WMK CE\" అని చూపించు</string>
+    <string name="about_launcher_name_subtitle">యాప్ ఐకాన్ కింద \"WM SmileBoard\" అని కాకుండా \"SmileBoard\" అని చూపించు</string>
     <string name="about_launcher_name_title">చిన్న యాప్ పేరు</string>
     <string name="about_launcher_shown_info">ఐకాన్‌ని తొలగించడానికి దీన్ని ఆఫ్ చేయండి. కీబోర్డ్ పనిచేస్తూనే ఉంటుంది మరియు ఈ సెట్టింగ్‌లు కేవలం ఒక్క ట్యాప్‌ దూరంలోనే ఉంటాయి: కీబోర్డ్‌పై ఉన్న సెట్టింగ్‌ల కీ, ఆండ్రాయిడ్ కీబోర్డ్ సెట్టింగ్‌లలో కీబోర్డ్ ఎంట్రీ లేదా సెట్టింగ్‌ల లింక్. ఐకాన్‌పై ఉన్న లాంగ్-ప్రెస్ షార్ట్‌కట్‌లు కూడా దీంతో పాటు తొలగిపోతాయి. ఆండ్రాయిడ్ 10 మరియు అంతకంటే కొత్త వెర్షన్లలో, ఆండ్రాయిడ్ దానికి బదులుగా యాప్ సమాచార పేజీని తెరిచే ఐకాన్‌ని తిరిగి ఉంచవచ్చు, ఎందుకంటే ఐకాన్ లేని ప్రతి ఇన్‌స్టాల్ చేయబడిన యాప్ కోసం అది ఇలాగే చేస్తుంది. ఫోన్‌తో వచ్చిన యాప్‌లు మాత్రమే దీని నుండి తప్పించుకోగలవు. ప్రతి యాప్ కోసం దీన్ని ఆపడానికి, కంప్యూటర్ నుండి adb shell settings put global show_hidden_icon_apps_enabled 0 అని రన్ చేయండి.</string>
     <string name="about_launcher_shown_subtitle">మీ యాప్ డ్రాయర్‌లో మరియు మీ హోమ్ స్క్రీన్‌పై ఉన్న యాప్ ఐకాన్</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">థీమ్‌లు</string>
     <string name="ai_chat_picture_desc">చిత్రం</string>
     <string name="ai_chat_picture_remove_desc">చిత్రాన్ని తొలగించండి</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">గూగుల్ ఫాంట్‌లు, లేదా మీ స్వంత ఫాంట్ ఫైల్‌ను దిగుమతి చేసుకోండి</string>
     <string name="appearance_font_title">కీబోర్డ్ ఫాంట్</string>
     <plurals name="appearance_icons_changed_count">
@@ -3532,7 +3532,7 @@
     <string name="hue_pair_subtitle">బ్రిడ్జ్‌పై ఉన్న గుండ్రని బటన్‌ను నొక్కి, ముప్పై సెకన్లలోపు పెయిర్ (Pair) నొక్కండి. బ్రిడ్జ్ కీబోర్డ్‌కు దాని స్వంత కీని ఇస్తుంది.</string>
     <string name="hue_paired">జత చేయబడింది. బ్రిడ్జ్ సర్టిఫికేట్ పిన్ చేయబడింది: ఈ చిరునామాలో వేరే బ్రిడ్జ్ ఉంటే తిరస్కరించబడుతుంది.</string>
     <string name="imagegen_module_title">స్టిక్కర్ జనరేటర్</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">ఇది ఒక అంకి (Anki) డెక్. యాప్ దీనిని పదజాలం ప్యాక్‌గా మారుస్తుంది.</string>
     <string name="import_anki_title">ఫ్లాష్‌కార్డ్‌లను దిగుమతి చేయాలా?</string>
     <string name="import_api_keys_note">ఫైల్‌లో API కీలు ఉన్నాయి. అవి మీరు ఇక్కడ సెట్ చేసిన కీలను భర్తీ చేస్తాయి.</string>

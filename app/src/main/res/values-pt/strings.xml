@@ -123,7 +123,7 @@
     <string name="about_follow_title">Seguir o WM Keyboard</string>
     <string name="about_free_software_body">O teclado WM é um software livre. Você pode usá-lo, alterá-lo e distribuí-lo para outras pessoas. Você deve manter o aviso de direitos autorais e o texto da licença com ele.</string>
     <string name="about_launcher_name_info">Isso altera apenas o nome abaixo do ícone, na sua gaveta de aplicativos e na tela inicial. Em todos os outros lugares, como nas configurações de aplicativos do Android, na lista de teclados e nas lojas de aplicativos, o aplicativo mantém seu nome completo. Se você abriu o aplicativo pelo ícone, esta tela abrirá novamente quando você alterar o nome. Seu iniciador pode levar alguns segundos para mostrar o novo nome. Se o ícone desaparecer da tela inicial, adicione-o novamente a partir da gaveta de aplicativos.</string>
-    <string name="about_launcher_name_subtitle">Mostrar \"WMK CE\" sob o ícone do aplicativo, não \"WM Keyboard Community Edition\"</string>
+    <string name="about_launcher_name_subtitle">Mostrar \"SmileBoard\" sob o ícone do aplicativo, não \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Nome curto do aplicativo</string>
     <string name="about_launcher_shown_info">Desative isto para remover o ícone. O teclado continua a funcionar e estas definições continuam a um toque de distância: a tecla de definições no teclado, a entrada do teclado nas definições de teclado do Android ou uma ligação de definições. Os atalhos de pressão longa no ícone desaparecem com ele. No Android 10 e superior, o Android pode colocar um ícone de volta que abre a página de informações da aplicação, porque o faz para todas as aplicações instaladas sem ícone próprio. Apenas as aplicações que vieram com o telemóvel escapam a isto. Para parar isto para todas as aplicações, execute adb shell settings put global show_hidden_icon_apps_enabled 0 a partir de um computador.</string>
     <string name="about_launcher_shown_subtitle">O ícone da aplicação na sua gaveta de aplicações e no seu ecrã inicial</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Temas</string>
     <string name="ai_chat_picture_desc">Imagem</string>
     <string name="ai_chat_picture_remove_desc">Remover a imagem</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts ou importe seu próprio arquivo de fonte</string>
     <string name="appearance_font_title">Fonte do teclado</string>
     <plurals name="appearance_icons_changed_count">
@@ -3530,7 +3530,7 @@
     <string name="hue_pair_subtitle">Pressione o botão redondo na ponte e, em seguida, toque em Parear dentro de trinta segundos. A ponte fornece ao teclado uma chave própria.</string>
     <string name="hue_paired">Emparelhado. O certificado da ponte está fixado: uma ponte diferente neste endereço será recusada.</string>
     <string name="imagegen_module_title">Gerador de figurinhas</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Este é um baralho Anki. O aplicativo o transforma em um pacote de vocabulário.</string>
     <string name="import_anki_title">Importar flashcards?</string>
     <string name="import_api_keys_note">O arquivo contém chaves de API. Elas substituirão as chaves que você definiu aqui.</string>

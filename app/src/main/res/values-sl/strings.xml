@@ -123,7 +123,7 @@
     <string name="about_follow_title">Sledite WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard je prosta programska oprema. Lahko jo uporabljate, spreminjate in posredujete drugim. Obvezno morate ohraniti obvestilo o avtorskih pravicah in besedilo licence.</string>
     <string name="about_launcher_name_info">To spremeni samo ime pod ikono, v predalu aplikacij in na začetnem zaslonu. Povsod drugje, na primer v nastavitvah aplikacij Android, na seznamu tipkovnic in v trgovinah z aplikacijami, aplikacija ohrani svoje polno ime. Če ste aplikacijo odprli z njene ikone, se ta zaslon znova odpre, ko spremenite ime. Vaš zaganjalnik lahko potrebuje nekaj sekund, da prikaže novo ime. Če ikona izgine z začetnega zaslona, jo znova dodajte iz predala aplikacij.</string>
-    <string name="about_launcher_name_subtitle">Pod ikono aplikacije prikaži \"WMK CE\", ne \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Pod ikono aplikacije prikaži \"SmileBoard\", ne \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Kratko ime aplikacije</string>
     <string name="about_launcher_shown_info">Izklopite to, da odstranite ikono. Tipkovnica bo še naprej delovala, te nastavitve pa bodo še vedno na dosegu roke: tipka za nastavitve na tipkovnici, vnos tipkovnice v Androidovih nastavitvah tipkovnice ali povezava do nastavitev. Bližnjice za dolg pritisk na ikoni bodo izginile skupaj z njo. V sistemu Android 10 in novejših lahko Android namesto tega vrne ikono, ki odpira stran s podatki o aplikaciji, saj to počne za vsako nameščeno aplikacijo, ki nima svoje ikone. Temu se izognejo le aplikacije, ki so bile nameščene s telefonom. Če želite to ustaviti za vse aplikacije, iz računalnika zaženite ukaz adb shell settings put global show_hidden_icon_apps_enabled 0.</string>
     <string name="about_launcher_shown_subtitle">Ikona aplikacije v predalu za aplikacije in na začetnem zaslonu</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Teme</string>
     <string name="ai_chat_picture_desc">Slika</string>
     <string name="ai_chat_picture_remove_desc">Odstrani sliko</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts ali uvoz lastne datoteke pisave</string>
     <string name="appearance_font_title">Pisava tipkovnice</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Pritisnite okrogel gumb na mostu in v tridesetih sekundah tapnite Seznani. Most dodeli tipkovnici lasten ključ.</string>
     <string name="hue_paired">Seznanjeno. Potrdilo mostu je pripeto: drug most na tem naslovu bo zavrnjen.</string>
     <string name="imagegen_module_title">Generator nalepk</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">To je komplet Anki. Aplikacija ga spremeni v paket besedišča.</string>
     <string name="import_anki_title">Uvoziti kartice za pomnjenje?</string>
     <string name="import_api_keys_note">Datoteka vsebuje ključe API. Ti bodo nadomestili ključe, ki ste jih nastavili tukaj.</string>

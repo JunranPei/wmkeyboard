@@ -123,7 +123,7 @@
     <string name="about_follow_title">Ακολουθήστε το WM Keyboard</string>
     <string name="about_free_software_body">Το WM Keyboard είναι ελεύθερο λογισμικό. Μπορείτε να το χρησιμοποιήσετε, να το αλλάξετε και να το δώσετε σε άλλους ανθρώπους. Πρέπει να διατηρήσετε την ειδοποίηση πνευματικών δικαιωμάτων και το κείμενο της άδειας μαζί του.</string>
     <string name="about_launcher_name_info">Αυτό αλλάζει μόνο το όνομα κάτω από το εικονίδιο, στο συρτάρι εφαρμογών και στην αρχική οθόνη σας. Οπουδήποτε αλλού, όπως στις ρυθμίσεις εφαρμογών Android, στη λίστα πληκτρολογίων και στα καταστήματα εφαρμογών, η εφαρμογή διατηρεί το πλήρες όνομά της. Αν ανοίξατε την εφαρμογή από το εικονίδιό της, αυτή η οθόνη ανοίγει ξανά όταν αλλάζετε το όνομα. Ο εκκινητής σας μπορεί να χρειαστεί μερικά δευτερόλεπτα για να εμφανίσει το νέο όνομα. Αν το εικονίδιο εξαφανιστεί από την αρχική οθόνη, προσθέστε το ξανά από το συρτάρι εφαρμογών.</string>
-    <string name="about_launcher_name_subtitle">Εμφάνιση \"WMK CE\" κάτω από το εικονίδιο της εφαρμογής, όχι \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Εμφάνιση \"SmileBoard\" κάτω από το εικονίδιο της εφαρμογής, όχι \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Σύντομο όνομα εφαρμογής</string>
     <string name="about_launcher_shown_info">Απενεργοποιήστε το για να αφαιρέσετε το εικονίδιο. Το πληκτρολόγιο συνεχίζει να λειτουργεί και αυτές οι ρυθμίσεις παραμένουν προσβάσιμες με ένα πάτημα: το πλήκτρο ρυθμίσεων στο πληκτρολόγιο, η καταχώρηση του πληκτρολογίου στις ρυθμίσεις πληκτρολογίου του Android ή ένας σύνδεσμος ρυθμίσεων. Οι συντομεύσεις παρατεταμένου πατήματος στο εικονίδιο αφαιρούνται μαζί του. Στο Android 10 και νεότερες εκδόσεις, το Android ενδέχεται να επαναφέρει ένα εικονίδιο που ανοίγει τη σελίδα πληροφοριών εφαρμογής, επειδή το κάνει για κάθε εγκατεστημένη εφαρμογή που δεν έχει δικό της εικονίδιο. Μόνο οι εφαρμογές που συνοδεύουν το τηλέφωνο το αποφεύγουν. Για να το σταματήσετε για κάθε εφαρμογή, εκτελέστε την εντολή adb shell settings put global show_hidden_icon_apps_enabled 0 από έναν υπολογιστή.</string>
     <string name="about_launcher_shown_subtitle">Το εικονίδιο της εφαρμογής στο συρτάρι εφαρμογών και στην αρχική οθόνη σας</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Θέματα</string>
     <string name="ai_chat_picture_desc">Εικόνα</string>
     <string name="ai_chat_picture_remove_desc">Αφαίρεση της εικόνας</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts ή εισαγωγή δικού σας αρχείου γραμματοσειράς</string>
     <string name="appearance_font_title">Γραμματοσειρά πληκτρολογίου</string>
     <plurals name="appearance_icons_changed_count">
@@ -3532,7 +3532,7 @@
     <string name="hue_pair_subtitle">Πατήστε το στρογγυλό κουμπί στη γέφυρα και, στη συνέχεια, πατήστε Σύζευξη εντός τριάντα δευτερολέπτων. Η γέφυρα δίνει στο πληκτρολόγιο το δικό του κλειδί.</string>
     <string name="hue_paired">Συσχετίστηκε. Το πιστοποιητικό της γέφυρας είναι καρφιτσωμένο: μια διαφορετική γέφυρα σε αυτήν τη διεύθυνση θα απορριφθεί.</string>
     <string name="imagegen_module_title">Γεννήτρια αυτοκόλλητων</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Αυτή είναι μια τράπουλα Anki. Η εφαρμογή τη μετατρέπει σε πακέτο λεξιλογίου.</string>
     <string name="import_anki_title">Εισαγωγή flashcards;</string>
     <string name="import_api_keys_note">Το αρχείο περιέχει κλειδιά API. Αντικαθιστούν τα κλειδιά που έχετε ορίσει εδώ.</string>

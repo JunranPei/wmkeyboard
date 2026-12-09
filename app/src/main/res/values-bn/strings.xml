@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM কীবোর্ড অনুসরণ করুন</string>
     <string name="about_free_software_body">WM কীবোর্ড একটি ফ্রি সফটওয়্যার। আপনি এটি ব্যবহার করতে পারেন, পরিবর্তন করতে পারেন এবং অন্যদের দিতে পারেন। আপনাকে অবশ্যই এর সাথে কপিরাইট নোটিশ এবং লাইসেন্স টেক্সট রাখতে হবে।</string>
     <string name="about_launcher_name_info">এটি শুধুমাত্র আপনার অ্যাপ ড্রয়ার এবং হোম স্ক্রিনে আইকনের নিচের নাম পরিবর্তন করে। অন্য সব জায়গায়, যেমন অ্যান্ড্রয়েড অ্যাপ সেটিংস, কিবোর্ড তালিকা এবং অ্যাপ স্টোরগুলোতে, অ্যাপটি তার পুরো নামই বজায় রাখে। আপনি যদি আইকন থেকে অ্যাপটি খোলেন, তবে নাম পরিবর্তন করলে এই স্ক্রিনটি আবার খুলবে। নতুন নাম দেখাতে আপনার লঞ্চারের কয়েক সেকেন্ড সময় লাগতে পারে। যদি হোম স্ক্রিন থেকে আইকনটি চলে যায়, তবে অ্যাপ ড্রয়ার থেকে এটি আবার যোগ করুন।</string>
-    <string name="about_launcher_name_subtitle">\"WM Keyboard\" নয়, অ্যাপ আইকনের নিচে \"WMK CE\" দেখান</string>
+    <string name="about_launcher_name_subtitle">\"WM SmileBoard\" নয়, অ্যাপ আইকনের নিচে \"SmileBoard\" দেখান</string>
     <string name="about_launcher_name_title">সংক্ষিপ্ত অ্যাপের নাম</string>
     <string name="about_launcher_shown_info">আইকনটি সরাতে এটি বন্ধ করুন। কিবোর্ড কাজ করতে থাকবে এবং এই সেটিংসগুলো এখনও এক ট্যাপ দূরেই থাকবে: কিবোর্ডের সেটিংস কি, অ্যান্ড্রয়েডের কিবোর্ড সেটিংসে কিবোর্ডের এন্ট্রি, অথবা একটি সেটিংস লিঙ্ক। আইকনের লং-প্রেস শর্টকাটগুলোও এর সাথে চলে যাবে। অ্যান্ড্রয়েড ১০ এবং তার পরবর্তী ভার্সনে, অ্যান্ড্রয়েড হয়তো এর পরিবর্তে অ্যাপ ইনফো পেজ খোলার একটি আইকন ফিরিয়ে আনতে পারে, কারণ এটি নিজস্ব আইকন ছাড়া প্রতিটি ইনস্টল করা অ্যাপের জন্য এমনটিই করে। শুধুমাত্র ফোনের সাথে আসা অ্যাপগুলোই এর থেকে রেহাই পায়। প্রতিটি অ্যাপের জন্য এটি বন্ধ করতে, কম্পিউটার থেকে adb shell settings put global show_hidden_icon_apps_enabled 0 রান করুন।</string>
     <string name="about_launcher_shown_subtitle">আপনার অ্যাপ ড্রয়ার এবং হোম স্ক্রিনে থাকা অ্যাপ আইকন</string>
@@ -474,7 +474,7 @@
     <string name="addon_use_target_theme_label">থিম</string>
     <string name="ai_chat_picture_desc">ছবি</string>
     <string name="ai_chat_picture_remove_desc">ছবিটি সরান</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google ফন্ট, অথবা আপনার নিজস্ব ফন্ট ফাইল ইম্পোর্ট করুন</string>
     <string name="appearance_font_title">কিবোর্ড ফন্ট</string>
     <plurals name="appearance_icons_changed_count">
@@ -3535,7 +3535,7 @@
     <string name="hue_pair_subtitle">ব্রিজে থাকা গোল বোতামটি চাপুন, তারপর ত্রিশ সেকেন্ডের মধ্যে পেয়ার ট্যাপ করুন। ব্রিজটি কিবোর্ডকে নিজস্ব একটি কি প্রদান করে।</string>
     <string name="hue_paired">পেয়ার করা হয়েছে। ব্রিজের সার্টিফিকেট পিন করা হয়েছে: এই ঠিকানায় অন্য কোনো ব্রিজ থাকলে তা প্রত্যাখ্যান করা হবে।</string>
     <string name="imagegen_module_title">স্টিকার জেনারেটর</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">এটি একটি Anki ডেক। অ্যাপটি এটিকে একটি ভোকাবুলারি প্যাকে পরিণত করে।</string>
     <string name="import_anki_title">ফ্ল্যাশকার্ড ইম্পোর্ট করবেন?</string>
     <string name="import_api_keys_note">ফাইলটিতে এপিআই কী (API keys) আছে। এগুলো আপনার এখানে সেট করা কীগুলোকে প্রতিস্থাপন করবে।</string>

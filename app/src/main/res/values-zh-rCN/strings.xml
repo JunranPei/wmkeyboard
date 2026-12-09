@@ -123,7 +123,7 @@
     <string name="about_follow_title">关注 WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard 是自由软件。您可以自由使用、修改并将其分发给他人。您必须保留版权声明和许可协议文本。</string>
     <string name="about_launcher_name_info">这仅会更改应用抽屉和主屏幕上图标下方的名称。在其他任何地方（例如 Android 应用设置、键盘列表和应用商店中），应用仍会保留其全名。如果您是从图标打开的应用，更改名称后此屏幕会再次打开。您的启动器可能需要几秒钟才能显示新名称。如果图标从主屏幕消失，请从应用抽屉中重新添加。</string>
-    <string name="about_launcher_name_subtitle">在应用图标下方显示“WMK CE”，而不是“WM Keyboard”</string>
+    <string name="about_launcher_name_subtitle">在应用图标下方显示“SmileBoard”，而不是“WM SmileBoard”</string>
     <string name="about_launcher_name_title">简短应用名称</string>
     <string name="about_launcher_shown_info">关闭此项以移除图标。键盘将继续工作，且您仍可通过以下方式访问这些设置：键盘上的设置键、Android 键盘设置中的键盘条目或设置链接。图标上的长按快捷方式也将随之移除。在 Android 10 及更高版本中，Android 可能会自动添加一个打开“应用信息”页面的图标，因为它会对所有没有自带图标的已安装应用执行此操作。只有手机自带的应用可以避免这种情况。若要对所有应用禁用此功能，请从电脑运行 adb shell settings put global show_hidden_icon_apps_enabled 0。</string>
     <string name="about_launcher_shown_subtitle">应用抽屉和主屏幕上的应用图标</string>
@@ -469,7 +469,7 @@
     <string name="addon_use_target_theme_label">主题</string>
     <string name="ai_chat_picture_desc">图片</string>
     <string name="ai_chat_picture_remove_desc">移除图片</string>
-    <string name="app_name">WM 键盘社区版</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google 字体，或导入您自己的字体文件</string>
     <string name="appearance_font_title">键盘字体</string>
     <plurals name="appearance_icons_changed_count">
@@ -3527,7 +3527,7 @@
     <string name="hue_pair_subtitle">按下网桥上的圆形按钮，然后在三十秒内点击“配对”。网桥会为键盘分配一个专属密钥。</string>
     <string name="hue_paired">已配对。网桥证书已锁定：将拒绝连接此地址下的其他网桥。</string>
     <string name="imagegen_module_title">贴纸生成器</string>
-    <string name="ime_name">WM 键盘社区版</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">这是一个 Anki 牌组。应用会将其转换为词汇包。</string>
     <string name="import_anki_title">导入闪卡吗？</string>
     <string name="import_api_keys_note">该文件包含 API 密钥。它们将替换您在此处设置的密钥。</string>

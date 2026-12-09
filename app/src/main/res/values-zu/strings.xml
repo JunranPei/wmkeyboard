@@ -123,7 +123,7 @@
     <string name="about_follow_title">Landela i-WM Keyboard</string>
     <string name="about_free_software_body">I-WM Keyboard iyisoftware yamahhala. Ungayisebenzisa, uyishintshe futhi uyinikeze abanye abantu. Kufanele ugcine isaziso se-copyright nombhalo welayisensi nayo.</string>
     <string name="about_launcher_name_info">Lokhu kushintsha kuphela igama elingaphansi kwesithonjana, kudrowa yakho yezinhlelo zokusebenza nasesikrinini sasekhaya. Kuyo yonke indawo, njengezilungiselelo zohlelo lokusebenza lwe-Android, uhlu lwekhibhodi nezitolo zezinhlelo zokusebenza, uhlelo lokusebenza lugcina igama lalo eligcwele. Uma uvule uhlelo lokusebenza kusuka kusithonjana salo, lesi sikrini sivuleka futhi uma ushintsha igama. Isiqalisi sakho singathatha imizuzwana embalwa ukukhombisa igama elisha. Uma isithonjana siphuma esikrinini sasekhaya, sengeze futhi kusuka kudrowa yezinhlelo zokusebenza.</string>
-    <string name="about_launcher_name_subtitle">Bonisa \"WMK CE\" ngaphansi kwesithonjana sohlelo lokusebenza, hhayi \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Bonisa \"SmileBoard\" ngaphansi kwesithonjana sohlelo lokusebenza, hhayi \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Igama elifushane lohlelo lokusebenza</string>
     <string name="about_launcher_shown_info">Vala lokhu ukuze ususe isithonjana. Ikhibhodi iyaqhubeka nokusebenza, futhi lezi zilungiselelo zisatholakala ngokuthepha: ukhiye wezilungiselelo kukhibhodi, ukungena kwekhibhodi kuzilungiselelo zekhibhodi ze-Android, noma isixhumanisi sezilungiselelo. Izinqamuleli zokucindezela isikhathi eside esithonjaneni ziyahamba nakho. Ku-Android 10 nangaphezulu, i-Android ingase ibeke isithonjana esivula ikhasi lolwazi lohlelo lokusebenza esikhundleni salokho, ngoba yenza lokho kuzo zonke izinhlelo zokusebenza ezifakiwe ezingenaso isithonjana sazo. Izinhlelo zokusebenza ezize nefoni kuphela ezisindayo. Ukuze uyimise kuzo zonke izinhlelo zokusebenza, sebenzisa i-adb shell settings put global show_hidden_icon_apps_enabled 0 kusuka kukhompyutha.</string>
     <string name="about_launcher_shown_subtitle">Isithonjana sohlelo lokusebenza kudrowa yakho yezinhlelo zokusebenza nasesikrinini sakho sasekhaya</string>
@@ -476,7 +476,7 @@
     <string name="addon_use_target_theme_label">Izindikimba</string>
     <string name="ai_chat_picture_desc">Isithombe</string>
     <string name="ai_chat_picture_remove_desc">Susa isithombe</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Amafonti we-Google, noma ngenisa ifayela lakho lefonti</string>
     <string name="appearance_font_title">Ifonti yekhibhodi</string>
     <plurals name="appearance_icons_changed_count">
@@ -3534,7 +3534,7 @@
     <string name="hue_pair_subtitle">Cindezela inkinobho eyindilinga ebhulohweni, bese uthinta u-Pair phakathi nemizuzwana engamashumi amathathu. Ibhuloho linika ikhibhodi ukhiye walo siqu.</string>
     <string name="hue_paired">Kubhangqiwe. Isitifiketi sebhuloho siphiniwe: ibhuloho elihlukile kuleli kheli lizokwenqatshwa.</string>
     <string name="imagegen_module_title">Umenzi wezitikha</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Leli idekhi ye-Anki. Uhlelo lokusebenza luyiguqula ibe yiphakethe lesilulumagama.</string>
     <string name="import_anki_title">Ngenisa amakhadi okufunda (flashcards)?</string>
     <string name="import_api_keys_note">Ifayela linokhiye be-API. Bathatha indawo yokhiye obabeke lapha.</string>

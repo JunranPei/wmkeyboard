@@ -123,7 +123,7 @@
     <string name="about_follow_title">Sekot WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard ir brīvā programmatūra. Jūs varat to izmantot, mainīt un nodot citiem. Jums ir jāsaglabā autortiesību paziņojums un licences teksts kopā ar to.</string>
     <string name="about_launcher_name_info">Tas maina tikai nosaukumu zem ikonas, lietotņu izvēlnē un sākuma ekrānā. Visur citur, piemēram, Android lietotņu iestatījumos, tastatūru sarakstā un lietotņu veikalos, lietotne saglabā savu pilno nosaukumu. Ja atvērāt lietotni no tās ikonas, šis ekrāns atkal atvērsies, kad mainīsiet nosaukumu. Palaidējam var būt nepieciešamas dažas sekundes, lai parādītu jauno nosaukumu. Ja ikona pazūd no sākuma ekrāna, pievienojiet to vēlreiz no lietotņu izvēlnes.</string>
-    <string name="about_launcher_name_subtitle">Rādīt \"WMK CE\" zem lietotnes ikonas, nevis \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Rādīt \"SmileBoard\" zem lietotnes ikonas, nevis \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Īss lietotnes nosaukums</string>
     <string name="about_launcher_shown_info">Izslēdziet to, lai noņemtu ikonu. Tastatūra turpina darboties, un šie iestatījumi joprojām ir pieejami ar vienu pieskārienu: iestatījumu taustiņš uz tastatūras, tastatūras ieraksts Android tastatūras iestatījumos vai iestatījumu saite. Ilgstošas nospiešanas saīsnes uz ikonas pazūd kopā ar to. Android 10 un jaunākās versijās Android var atlikt atpakaļ ikonu, kas atver lietotnes informācijas lapu, jo tas notiek ar katru instalēto lietotni, kurai nav savas ikonas. Tikai lietotnes, kas bija tālrunī, no tā izvairās. Lai to apturētu visām lietotnēm, no datora palaidiet adb shell settings put global show_hidden_icon_apps_enabled 0.</string>
     <string name="about_launcher_shown_subtitle">Lietotnes ikona jūsu lietotņu atvilktnē un sākuma ekrānā</string>
@@ -474,7 +474,7 @@
     <string name="addon_use_target_theme_label">Motīvi</string>
     <string name="ai_chat_picture_desc">Attēls</string>
     <string name="ai_chat_picture_remove_desc">Noņemt attēlu</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google fonti vai importējiet savu fonta failu</string>
     <string name="appearance_font_title">Tastatūras fonts</string>
     <plurals name="appearance_icons_changed_count">
@@ -3535,7 +3535,7 @@
     <string name="hue_pair_subtitle">Nospiediet apalo pogu uz tilta, pēc tam trīsdesmit sekunžu laikā pieskarieties Savienot pārī. Tilts piešķir tastatūrai savu atslēgu.</string>
     <string name="hue_paired">Sapārots. Tilta sertifikāts ir piesprausts: cits tilts šajā adresē tiks noraidīts.</string>
     <string name="imagegen_module_title">Uzlīmju ģenerators</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Šis ir Anki komplekts. Lietotne pārvērš to par vārdu krājuma pakotni.</string>
     <string name="import_anki_title">Importēt kartītes?</string>
     <string name="import_api_keys_note">Failā ir API atslēgas. Tās aizstāj šeit iestatītās atslēgas.</string>

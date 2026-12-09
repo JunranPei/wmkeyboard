@@ -123,7 +123,7 @@
     <string name="about_follow_title">Jälgi WM klaviatuuri</string>
     <string name="about_free_software_body">WM Keyboard on vaba tarkvara. Võite seda kasutada, muuta ja teistele jagada. Peate säilitama autoriõiguse teatise ja litsentsi teksti.</string>
     <string name="about_launcher_name_info">See muudab ainult ikooni all olevat nime rakenduste menüüs ja avaekraanil. Kõikjal mujal, näiteks Androidi rakenduste seadetes, klaviatuuride loendis ja rakenduste poodides, säilitab rakendus oma täisnime. Kui avasite rakenduse selle ikooni kaudu, avaneb see kuva nime muutmisel uuesti. Käivitusprogrammil võib uue nime kuvamiseks kuluda mõni sekund. Kui ikoon avaekraanilt kaob, lisage see rakenduste menüüst uuesti.</string>
-    <string name="about_launcher_name_subtitle">Kuva rakenduse ikooni all \"WMK CE\", mitte \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Kuva rakenduse ikooni all \"SmileBoard\", mitte \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Rakenduse lühinimi</string>
     <string name="about_launcher_shown_info">Lülitage see välja, et ikoon eemaldada. Klaviatuur töötab edasi ja need seaded on endiselt ühe puudutuse kaugusel: klaviatuuri seadete klahv, klaviatuuri kirje Androidi klaviatuuriseadetes või seadete link. Ikooni pikalt vajutamise otseteed kaovad koos sellega. Android 10 ja uuemates versioonides võib Android ikooni tagasi panna, mis avab rakenduse teabe lehe, kuna ta teeb seda iga installitud rakendusega, millel pole oma ikooni. Ainult telefoniga kaasas olnud rakendused pääsevad sellest. Selle peatamiseks kõigi rakenduste puhul käivitage arvutist adb shell settings put global show_hidden_icon_apps_enabled 0.</string>
     <string name="about_launcher_shown_subtitle">Rakenduse ikoon teie rakenduste sahtlis ja avakuval</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Teemad</string>
     <string name="ai_chat_picture_desc">Pilt</string>
     <string name="ai_chat_picture_remove_desc">Eemalda pilt</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google\'i fondid või impordi oma fondifail</string>
     <string name="appearance_font_title">Klaviatuuri font</string>
     <plurals name="appearance_icons_changed_count">
@@ -3531,7 +3531,7 @@
     <string name="hue_pair_subtitle">Vajutage sillal olevat ümmargust nuppu ja puudutage seejärel kolmekümne sekundi jooksul valikut „Paarista“. Sild annab klaviatuurile oma võtme.</string>
     <string name="hue_paired">Paaritatud. Silla sertifikaat on kinnitatud: teistsugusest sillast sellel aadressil keeldutakse.</string>
     <string name="imagegen_module_title">Kleebiste generaator</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">See on Anki pakk. Rakendus muudab selle sõnavarapakiks.</string>
     <string name="import_anki_title">Importida mälukaardid?</string>
     <string name="import_api_keys_note">Fail sisaldab API-võtmeid. Need asendavad siin määratud võtmed.</string>

@@ -123,7 +123,7 @@
     <string name="about_follow_title">Urmărește WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard este software liber. Îl poți folosi, modifica și oferi altor persoane. Trebuie să păstrezi notificarea privind drepturile de autor și textul licenței împreună cu acesta.</string>
     <string name="about_launcher_name_info">Aceasta schimbă doar numele de sub pictogramă, în sertarul de aplicații și pe ecranul de pornire. Peste tot în altă parte, cum ar fi în setările aplicațiilor Android, lista de tastaturi și magazinele de aplicații, aplicația își păstrează numele complet. Dacă ați deschis aplicația din pictograma sa, acest ecran se deschide din nou când schimbați numele. Lansatorul poate avea nevoie de câteva secunde pentru a afișa noul nume. Dacă pictograma dispare de pe ecranul de pornire, adăugați-o din nou din sertarul de aplicații.</string>
-    <string name="about_launcher_name_subtitle">Afișează \"WMK CE\" sub pictograma aplicației, nu \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Afișează \"SmileBoard\" sub pictograma aplicației, nu \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Nume scurt al aplicației</string>
     <string name="about_launcher_shown_info">Dezactivează această opțiune pentru a elimina pictograma. Tastatura va continua să funcționeze, iar aceste setări rămân accesibile printr-o simplă atingere: tasta de setări de pe tastatură, intrarea tastaturii în setările Android sau un link de setări. Comenzile rapide prin apăsare lungă de pe pictogramă vor dispărea și ele. Pe Android 10 și versiuni ulterioare, Android poate pune înapoi o pictogramă care deschide pagina de informații a aplicației, deoarece face acest lucru pentru fiecare aplicație instalată care nu are propria pictogramă. Doar aplicațiile care au venit preinstalate pe telefon scapă de acest lucru. Pentru a opri acest comportament pentru toate aplicațiile, rulează „adb shell settings put global show_hidden_icon_apps_enabled 0” de pe un computer.</string>
     <string name="about_launcher_shown_subtitle">Pictograma aplicației din sertarul de aplicații și de pe ecranul principal</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Teme</string>
     <string name="ai_chat_picture_desc">Imagine</string>
     <string name="ai_chat_picture_remove_desc">Elimină imaginea</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts sau importă propriul fișier de font</string>
     <string name="appearance_font_title">Fontul tastaturii</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Apasă butonul rotund de pe bridge, apoi atinge Asociere în decurs de treizeci de secunde. Bridge-ul oferă tastaturii propria cheie.</string>
     <string name="hue_paired">Împerecheat. Certificatul bridge-ului este fixat: un alt bridge la această adresă va fi refuzat.</string>
     <string name="imagegen_module_title">Generator de stickere</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Acesta este un pachet Anki. Aplicația îl transformă într-un pachet de vocabular.</string>
     <string name="import_anki_title">Importi carduri flash?</string>
     <string name="import_api_keys_note">Fișierul conține chei API. Acestea le înlocuiesc pe cele setate aici.</string>

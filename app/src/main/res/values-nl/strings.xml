@@ -123,7 +123,7 @@
     <string name="about_follow_title">Volg WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard is vrije software. Je mag het gebruiken, wijzigen en aan anderen geven. Je moet de auteursrechtvermelding en de licentietekst erbij bewaren.</string>
     <string name="about_launcher_name_info">Dit verandert alleen de naam onder het icoon, in je app-overzicht en op je startscherm. Overal elders, zoals in de Android-appinstellingen, de toetsenbordlijst en in de app-winkels, behoudt de app zijn volledige naam. Als je de app via het icoon hebt geopend, wordt dit scherm opnieuw geopend wanneer je de naam wijzigt. Het kan een paar seconden duren voordat je launcher de nieuwe naam toont. Als het icoon van je startscherm verdwijnt, voeg het dan opnieuw toe vanuit het app-overzicht.</string>
-    <string name="about_launcher_name_subtitle">Toon \"WMK CE\" onder het app-icoon, niet \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Toon \"SmileBoard\" onder het app-icoon, niet \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Korte app-naam</string>
     <string name="about_launcher_shown_info">Schakel dit uit om het icoon te verwijderen. Het toetsenbord blijft werken en deze instellingen zijn nog steeds met één tik bereikbaar: de instellingentoets op het toetsenbord, het item van het toetsenbord in de Android-toetsenbordinstellingen, of een instellingenlink. De snelkoppelingen voor lang indrukken op het icoon verdwijnen ook. Op Android 10 en nieuwer kan Android een icoon terugplaatsen dat de app-infopagina opent, omdat het dat doet voor elke geïnstalleerde app zonder eigen icoon. Alleen apps die bij de telefoon werden geleverd, ontsnappen hieraan. Om dit voor elke app te stoppen, voer je adb shell settings put global show_hidden_icon_apps_enabled 0 uit vanaf een computer.</string>
     <string name="about_launcher_shown_subtitle">Het app-icoon in je app-overzicht en op je startscherm</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Thema\'s</string>
     <string name="ai_chat_picture_desc">Afbeelding</string>
     <string name="ai_chat_picture_remove_desc">Verwijder de afbeelding</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts, of importeer je eigen lettertypebestand</string>
     <string name="appearance_font_title">Toetsenbordlettertype</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Druk op de ronde knop op de bridge en tik binnen dertig seconden op Koppelen. De bridge geeft het toetsenbord een eigen sleutel.</string>
     <string name="hue_paired">Gekoppeld. Het certificaat van de bridge is vastgezet: een andere bridge op dit adres wordt geweigerd.</string>
     <string name="imagegen_module_title">Stickergenerator</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Dit is een Anki-deck. De app verandert het in een vocabulairepakket.</string>
     <string name="import_anki_title">Flashcards importeren?</string>
     <string name="import_api_keys_note">Het bestand bevat API-sleutels. Deze vervangen de sleutels die je hier hebt ingesteld.</string>

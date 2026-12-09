@@ -123,7 +123,7 @@
     <string name="about_follow_title">Følg WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard er fri programvare. Du kan bruke den, endre den og gi den til andre. Du må beholde opphavsrettsmerknaden og lisensteksten sammen med den.</string>
     <string name="about_launcher_name_info">Dette endrer bare navnet under ikonet, i appskuffen og på startskjermen. Overalt ellers, som i Android-appinnstillinger, tastaturlisten og appbutikker, beholder appen sitt fulle navn. Hvis du åpnet appen fra ikonet, åpnes denne skjermen igjen når du endrer navnet. Det kan ta noen sekunder før startprogrammet viser det nye navnet. Hvis ikonet forsvinner fra startskjermen, legg det til igjen fra appskuffen.</string>
-    <string name="about_launcher_name_subtitle">Vis \"WMK CE\" under appikonet, ikke \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">Vis \"SmileBoard\" under appikonet, ikke \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Kort appnavn</string>
     <string name="about_launcher_shown_info">Slå av dette for å fjerne ikonet. Tastaturet fortsetter å fungere, og disse innstillingene er fortsatt bare et trykk unna: innstillingsknappen på tastaturet, tastaturets oppføring i Androids tastaturinnstillinger, eller en innstillingslenke. Snarveiene ved langt trykk på ikonet forsvinner også. På Android 10 og nyere kan Android sette tilbake et ikon som åpner app-informasjonssiden i stedet, fordi det gjør det for alle installerte apper uten eget ikon. Bare apper som fulgte med telefonen slipper unna dette. For å stoppe det for alle apper, kjør adb shell settings put global show_hidden_icon_apps_enabled 0 fra en datamaskin.</string>
     <string name="about_launcher_shown_subtitle">Appikonet i appoversikten og på hjemskjermen din</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Temaer</string>
     <string name="ai_chat_picture_desc">Bilde</string>
     <string name="ai_chat_picture_remove_desc">Fjern bildet</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts, eller importer din egen fontfil</string>
     <string name="appearance_font_title">Tastaturskrift</string>
     <plurals name="appearance_icons_changed_count">
@@ -3534,7 +3534,7 @@
     <string name="hue_pair_subtitle">Trykk på den runde knappen på broen, og trykk deretter på Par innen tretti sekunder. Broen gir tastaturet en egen nøkkel.</string>
     <string name="hue_paired">Paret. Broens sertifikat er låst: en annen bro på denne adressen vil bli avvist.</string>
     <string name="imagegen_module_title">Klistremerkegenerator</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Dette er en Anki-kortstokk. Appen gjør den om til en ordforrådspakke.</string>
     <string name="import_anki_title">Importer flashcards?</string>
     <string name="import_api_keys_note">Filen inneholder API-nøkler. De erstatter nøklene du har angitt her.</string>

@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM Keyboard folgen</string>
     <string name="about_free_software_body">WM Keyboard ist freie Software. Sie können sie verwenden, verändern und an andere weitergeben. Sie müssen den Urheberrechtshinweis und den Lizenztext beibehalten.</string>
     <string name="about_launcher_name_info">Dies ändert nur den Namen unter dem Symbol, in Ihrem App-Drawer und auf Ihrem Startbildschirm. Überall sonst, wie in den Android-App-Einstellungen, der Tastaturliste und den App-Stores, behält die App ihren vollständigen Namen. Wenn Sie die App über ihr Symbol geöffnet haben, öffnet sich dieser Bildschirm erneut, wenn Sie den Namen ändern. Es kann einige Sekunden dauern, bis Ihr Launcher den neuen Namen anzeigt. Wenn das Symbol von Ihrem Startbildschirm verschwindet, fügen Sie es erneut aus dem App-Drawer hinzu.</string>
-    <string name="about_launcher_name_subtitle">Zeige \"WMK CE\" unter dem App-Symbol an, nicht \"WM Keyboard Community Edition\"</string>
+    <string name="about_launcher_name_subtitle">Zeige \"SmileBoard\" unter dem App-Symbol an, nicht \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">Kurzer App-Name</string>
     <string name="about_launcher_shown_info">Deaktivieren Sie dies, um das Symbol zu entfernen. Die Tastatur funktioniert weiterhin und diese Einstellungen sind immer noch einen Fingertipp entfernt: die Einstellungstaste auf der Tastatur, der Eintrag der Tastatur in den Android-Tastatureinstellungen oder ein Einstellungslink. Die Langdruck-Verknüpfungen auf dem Symbol verschwinden damit ebenfalls. Unter Android 10 und neuer fügt Android möglicherweise stattdessen ein Symbol hinzu, das die App-Infoseite öffnet, da dies für jede installierte App ohne eigenes Symbol geschieht. Nur Apps, die mit dem Telefon geliefert wurden, entgehen dem. Um dies für jede App zu stoppen, führen Sie adb shell settings put global show_hidden_icon_apps_enabled 0 von einem Computer aus.</string>
     <string name="about_launcher_shown_subtitle">Das App-Symbol in deinem App Drawer und auf deinem Startbildschirm</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">Themen</string>
     <string name="ai_chat_picture_desc">Bild</string>
     <string name="ai_chat_picture_remove_desc">Bild entfernen</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts oder importieren Sie Ihre eigene Schriftartdatei</string>
     <string name="appearance_font_title">Tastaturschriftart</string>
     <plurals name="appearance_icons_changed_count">
@@ -3532,7 +3532,7 @@
     <string name="hue_pair_subtitle">Drücken Sie die runde Taste an der Bridge und tippen Sie innerhalb von dreißig Sekunden auf Koppeln. Die Bridge gibt der Tastatur einen eigenen Schlüssel.</string>
     <string name="hue_paired">Gekoppelt. Das Zertifikat der Bridge ist fixiert: Eine andere Bridge an dieser Adresse wird abgelehnt.</string>
     <string name="imagegen_module_title">Sticker-Generator</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Dies ist ein Anki-Stapel. Die App wandelt ihn in ein Vokabelpaket um.</string>
     <string name="import_anki_title">Lernkarten importieren?</string>
     <string name="import_api_keys_note">Die Datei enthält API-Schlüssel. Sie ersetzen die Schlüssel, die du hier festgelegt hast.</string>

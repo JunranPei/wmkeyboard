@@ -123,7 +123,7 @@
     <string name="about_follow_title">WM કીબોર્ડને અનુસરો</string>
     <string name="about_free_software_body">WM કીબોર્ડ એક ફ્રી સોફ્ટવેર છે. તમે તેનો ઉપયોગ કરી શકો છો, તેને બદલી શકો છો અને અન્ય લોકોને આપી શકો છો. તમારે તેની સાથે કોપીરાઈટ નોટિસ અને લાયસન્સ ટેક્સ્ટ રાખવી આવશ્યક છે.</string>
     <string name="about_launcher_name_info">આ ફક્ત તમારા એપ ડ્રોઅર અને હોમ સ્ક્રીન પર આઇકન હેઠળના નામમાં ફેરફાર કરે છે. અન્ય બધી જગ્યાએ, જેમ કે એન્ડ્રોઇડ એપ સેટિંગ્સ, કીબોર્ડ લિસ્ટ અને એપ સ્ટોર્સમાં, એપ તેનું પૂરું નામ જાળવી રાખે છે. જો તમે એપને તેના આઇકન પરથી ખોલી હોય, તો જ્યારે તમે નામ બદલો છો ત્યારે આ સ્ક્રીન ફરીથી ખુલે છે. તમારા લૉન્ચરને નવું નામ બતાવવામાં થોડી સેકન્ડો લાગી શકે છે. જો આઇકન તમારી હોમ સ્ક્રીન પરથી જતું રહે, તો તેને એપ ડ્રોઅરથી ફરીથી ઉમેરો.</string>
-    <string name="about_launcher_name_subtitle">એપ આઇકન હેઠળ \"WMK CE\" બતાવો, \"WM Keyboard\" નહીં</string>
+    <string name="about_launcher_name_subtitle">એપ આઇકન હેઠળ \"SmileBoard\" બતાવો, \"WM SmileBoard\" નહીં</string>
     <string name="about_launcher_name_title">ટૂંકું એપ નામ</string>
     <string name="about_launcher_shown_info">આઇકનને દૂર કરવા માટે આને બંધ કરો. કીબોર્ડ કામ કરવાનું ચાલુ રાખશે, અને આ સેટિંગ્સ હજુ પણ એક ટેપ દૂર છે: કીબોર્ડ પરનું સેટિંગ્સ કી, એન્ડ્રોઇડના કીબોર્ડ સેટિંગ્સમાં કીબોર્ડની એન્ટ્રી, અથવા સેટિંગ્સ લિંક. આઇકન પરના લોંગ-પ્રેસ શૉર્ટકટ્સ પણ તેની સાથે જશે. એન્ડ્રોઇડ 10 અને તેનાથી નવા વર્ઝન પર, એન્ડ્રોઇડ કદાચ તેના બદલે એપ માહિતી પેજ ખોલતું આઇકન પાછું મૂકી શકે છે, કારણ કે તે પોતાના આઇકન વગરની દરેક ઇન્સ્ટોલ કરેલી એપ માટે આવું કરે છે. ફક્ત ફોન સાથે આવેલી એપ્સ જ આમાંથી બચે છે. દરેક એપ માટે આને રોકવા માટે, કમ્પ્યુટરથી adb shell settings put global show_hidden_icon_apps_enabled 0 રન કરો.</string>
     <string name="about_launcher_shown_subtitle">તમારા એપ ડ્રોઅરમાં અને તમારી હોમ સ્ક્રીન પર એપ આઇકન</string>
@@ -473,7 +473,7 @@
     <string name="addon_use_target_theme_label">થીમ્સ</string>
     <string name="ai_chat_picture_desc">ચિત્ર</string>
     <string name="ai_chat_picture_remove_desc">ચિત્ર દૂર કરો</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts, અથવા તમારી પોતાની ફોન્ટ ફાઇલ આયાત કરો</string>
     <string name="appearance_font_title">કીબોર્ડ ફોન્ટ</string>
     <plurals name="appearance_icons_changed_count">
@@ -3531,7 +3531,7 @@
     <string name="hue_pair_subtitle">બ્રિજ પરના ગોળ બટનને દબાવો, પછી ત્રીસ સેકન્ડની અંદર પેર (Pair) પર ટેપ કરો. બ્રિજ કીબોર્ડને પોતાની એક કી આપશે.</string>
     <string name="hue_paired">જોડાયેલ છે. બ્રિજનું પ્રમાણપત્ર પિન કરેલું છે: આ સરનામે અલગ બ્રિજને નકારવામાં આવશે.</string>
     <string name="imagegen_module_title">સ્ટીકર જનરેટર</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">આ એક Anki ડેક છે. એપ તેને શબ્દભંડોળ પેકમાં ફેરવે છે.</string>
     <string name="import_anki_title">ફ્લેશકાર્ડ્સ આયાત કરવા છે?</string>
     <string name="import_api_keys_note">ફાઇલમાં API કી છે. તે તમે અહીં સેટ કરેલી કીને બદલી નાખે છે.</string>

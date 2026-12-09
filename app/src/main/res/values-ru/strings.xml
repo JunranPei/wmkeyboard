@@ -123,7 +123,7 @@
     <string name="about_follow_title">Подписывайтесь на WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard — это свободное программное обеспечение. Вы можете использовать его, изменять и передавать другим людям. Вы должны сохранить уведомление об авторских правах и текст лицензии вместе с ним.</string>
     <string name="about_launcher_name_info">Это меняет только имя под значком в меню приложений и на главном экране. Везде в другом месте, например, в настройках приложений Android, списке клавиатур и магазинах приложений, приложение сохраняет свое полное имя. Если вы открыли приложение через его значок, этот экран откроется снова при изменении имени. Вашему лаунчеру может потребоваться несколько секунд, чтобы отобразить новое имя. Если значок исчез с главного экрана, добавьте его снова из меню приложений.</string>
-    <string name="about_launcher_name_subtitle">Показывать «WMK CE» под значком приложения, а не «WM Keyboard Community Edition»</string>
+    <string name="about_launcher_name_subtitle">Показывать «SmileBoard» под значком приложения, а не «WM SmileBoard»</string>
     <string name="about_launcher_name_title">Короткое название приложения</string>
     <string name="about_launcher_shown_info">Отключите это, чтобы убрать значок. Клавиатура продолжит работать, а доступ к настройкам останется: через клавишу настроек на клавиатуре, запись клавиатуры в настройках Android или ссылку на настройки. Ярлыки долгого нажатия на значке также исчезнут. В Android 10 и новее система может вернуть значок, открывающий страницу информации о приложении, так как это происходит для всех установленных приложений без собственного значка. Это не затрагивает только приложения, предустановленные на телефоне. Чтобы отключить это для всех приложений, выполните команду adb shell settings put global show_hidden_icon_apps_enabled 0 с компьютера.</string>
     <string name="about_launcher_shown_subtitle">Значок приложения в меню приложений и на главном экране</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Темы</string>
     <string name="ai_chat_picture_desc">Изображение</string>
     <string name="ai_chat_picture_remove_desc">Удалить изображение</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts или импорт собственного файла шрифта</string>
     <string name="appearance_font_title">Шрифт клавиатуры</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Нажмите круглую кнопку на мосту, затем в течение тридцати секунд нажмите «Сопряжение». Мост предоставит клавиатуре собственный ключ.</string>
     <string name="hue_paired">Сопряжено. Сертификат моста закреплен: другой мост по этому адресу будет отклонен.</string>
     <string name="imagegen_module_title">Генератор стикеров</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Это колода Anki. Приложение превратит её в словарь.</string>
     <string name="import_anki_title">Импортировать карточки?</string>
     <string name="import_api_keys_note">Файл содержит ключи API. Они заменят ключи, установленные вами здесь.</string>

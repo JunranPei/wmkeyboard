@@ -123,7 +123,7 @@
     <string name="about_follow_title">Sledujte WM Keyboard</string>
     <string name="about_free_software_body">WM Keyboard je slobodný softvér. Môžete ho používať, meniť a dávať iným ľuďom. Musíte k nemu priložiť oznámenie o autorských právach a text licencie.</string>
     <string name="about_launcher_name_info">Toto zmení iba názov pod ikonou, v zásuvke aplikácií a na domovskej obrazovke. Všade inde, napríklad v nastaveniach aplikácií pre Android, v zozname klávesníc a v obchodoch s aplikáciami, si aplikácia zachováva svoj celý názov. Ak ste aplikáciu otvorili z jej ikony, táto obrazovka sa po zmene názvu znova otvorí. Váš spúšťač môže potrebovať niekoľko sekúnd na zobrazenie nového názvu. Ak ikona zmizne z domovskej obrazovky, pridajte ju znova zo zásuvky aplikácií.</string>
-    <string name="about_launcher_name_subtitle">Zobraziť „WMK CE“ pod ikonou aplikácie, nie „WM Keyboard“</string>
+    <string name="about_launcher_name_subtitle">Zobraziť „SmileBoard“ pod ikonou aplikácie, nie „WM SmileBoard“</string>
     <string name="about_launcher_name_title">Krátky názov aplikácie</string>
     <string name="about_launcher_shown_info">Vypnutím tejto funkcie odstránite ikonu. Klávesnica bude naďalej fungovať a tieto nastavenia budú stále dostupné po klepnutí: kláves nastavení na klávesnici, položka klávesnice v nastaveniach klávesnice systému Android alebo odkaz na nastavenia. Dlhé stlačenie skratiek na ikone bude tiež odstránené. V systéme Android 10 a novšom môže Android namiesto toho vrátiť späť ikonu, ktorá otvorí stránku informácií o aplikácii, pretože to robí pre každú nainštalovanú aplikáciu, ktorá nemá vlastnú ikonu. Vyhnú sa tomu len aplikácie dodávané s telefónom. Ak to chcete zastaviť pre každú aplikáciu, spustite z počítača príkaz adb shell settings put global show_hidden_icon_apps_enabled 0.</string>
     <string name="about_launcher_shown_subtitle">Ikona aplikácie v zásuvke aplikácií a na domovskej obrazovke</string>
@@ -472,7 +472,7 @@
     <string name="addon_use_target_theme_label">Motívy</string>
     <string name="ai_chat_picture_desc">Obrázok</string>
     <string name="ai_chat_picture_remove_desc">Odstrániť obrázok</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">Google Fonts alebo importujte vlastný súbor písma</string>
     <string name="appearance_font_title">Písmo klávesnice</string>
     <plurals name="appearance_icons_changed_count">
@@ -3533,7 +3533,7 @@
     <string name="hue_pair_subtitle">Stlačte okrúhle tlačidlo na mostíku a potom do tridsiatich sekúnd ťuknite na Spárovať. Mostík pridelí klávesnici vlastný kľúč.</string>
     <string name="hue_paired">Spárované. Certifikát mostíka je pripnutý: iný mostík na tejto adrese bude odmietnutý.</string>
     <string name="imagegen_module_title">Generátor nálepiek</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">Toto je balíček Anki. Aplikácia ho zmení na balík slovnej zásoby.</string>
     <string name="import_anki_title">Importovať kartičky?</string>
     <string name="import_api_keys_note">Súbor obsahuje kľúče API. Nahradia kľúče, ktoré ste tu nastavili.</string>

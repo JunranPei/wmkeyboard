@@ -123,7 +123,7 @@
     <string name="about_follow_title">تابع لوحة مفاتيح WM</string>
     <string name="about_free_software_body">WM Keyboard هو برنامج حر. يمكنك استخدامه وتغييره وإعطاؤه لأشخاص آخرين. يجب عليك الاحتفاظ بإشعار حقوق الطبع والنشر ونص الترخيص معه.</string>
     <string name="about_launcher_name_info">يؤدي هذا إلى تغيير الاسم الموجود أسفل الأيقونة فقط، في درج التطبيقات وعلى شاشتك الرئيسية. في أي مكان آخر، مثل إعدادات تطبيقات Android وقائمة لوحة المفاتيح ومتاجر التطبيقات، يحتفظ التطبيق باسمه الكامل. إذا قمت بفتح التطبيق من أيقونته، فستفتح هذه الشاشة مرة أخرى عند تغيير الاسم. قد يستغرق المشغل بضع ثوانٍ لإظهار الاسم الجديد. إذا اختفت الأيقونة من شاشتك الرئيسية، فأضفها مرة أخرى من درج التطبيقات.</string>
-    <string name="about_launcher_name_subtitle">إظهار \"WMK CE\" تحت أيقونة التطبيق، وليس \"WM Keyboard\"</string>
+    <string name="about_launcher_name_subtitle">إظهار \"SmileBoard\" تحت أيقونة التطبيق، وليس \"WM SmileBoard\"</string>
     <string name="about_launcher_name_title">اسم التطبيق المختصر</string>
     <string name="about_launcher_shown_info">أوقف هذا لإزالة الأيقونة. ستستمر لوحة المفاتيح في العمل، وستظل هذه الإعدادات على بعد نقرة واحدة: مفتاح الإعدادات على لوحة المفاتيح، أو إدخال لوحة المفاتيح في إعدادات لوحة مفاتيح أندرويد، أو رابط الإعدادات. ستختفي اختصارات الضغط المطول على الأيقونة معها. في أندرويد 10 والإصدارات الأحدث، قد يعيد أندرويد أيقونة تفتح صفحة معلومات التطبيق بدلاً من ذلك، لأنه يفعل ذلك لكل تطبيق مثبت ليس له أيقونة خاصة به. فقط التطبيقات التي جاءت مع الهاتف تنجو من ذلك. لإيقاف هذا لكل تطبيق، قم بتشغيل الأمر adb shell settings put global show_hidden_icon_apps_enabled 0 من جهاز كمبيوتر.</string>
     <string name="about_launcher_shown_subtitle">أيقونة التطبيق في درج التطبيقات وعلى شاشتك الرئيسية</string>
@@ -475,7 +475,7 @@
     <string name="addon_use_target_theme_label">السمات</string>
     <string name="ai_chat_picture_desc">صورة</string>
     <string name="ai_chat_picture_remove_desc">إزالة الصورة</string>
-    <string name="app_name">WM Keyboard Community Edition</string>
+    <string name="app_name">WM SmileBoard</string>
     <string name="appearance_font_subtitle">خطوط Google، أو استيراد ملف الخط الخاص بك</string>
     <string name="appearance_font_title">خط لوحة المفاتيح</string>
     <plurals name="appearance_icons_changed_count">
@@ -3536,7 +3536,7 @@
     <string name="hue_pair_subtitle">اضغط على الزر المستدير الموجود على الجسر، ثم اضغط على \"إقران\" خلال ثلاثين ثانية. سيقوم الجسر بمنح لوحة المفاتيح مفتاحاً خاصاً بها.</string>
     <string name="hue_paired">تم الاقتران. شهادة الجسر مثبتة: سيتم رفض أي جسر مختلف على هذا العنوان.</string>
     <string name="imagegen_module_title">مولد الملصقات</string>
-    <string name="ime_name">WM Keyboard Community Edition</string>
+    <string name="ime_name">WM SmileBoard</string>
     <string name="import_anki_body">هذه مجموعة بطاقات Anki. سيقوم التطبيق بتحويلها إلى حزمة مفردات.</string>
     <string name="import_anki_title">استيراد البطاقات التعليمية؟</string>
     <string name="import_api_keys_note">يحتوي الملف على مفاتيح API. ستحل محل المفاتيح التي قمت بتعيينها هنا.</string>
