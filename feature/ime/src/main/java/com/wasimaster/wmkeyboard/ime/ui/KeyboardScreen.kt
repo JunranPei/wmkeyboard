@@ -107,6 +107,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.verticalScroll
@@ -2699,6 +2700,12 @@ private fun DockedKeyboardFrame(
     } else {
         0
     }
+    val pinyinFloatingOn = state.composer === PinyinComposer && PinyinComposer.fullPinyin &&
+        resize == null && !state.television &&
+        LocalKeyPreviewBand.current == KeyPreviewBandMode.WINDOW &&
+        !LocalKeyboardPreviewHost.current && !windowFrostLive(LocalKbTheme.current)
+    val pinyinBandPx = if (pinyinFloatingOn) with(density) { 28.dp.roundToPx() } else 0
+    val topBandPx = maxOf(earPx, pinyinBandPx)
     val earBand = remember { KeyPreviewBand() }
     val earColor = boardTopEdgeColor(LocalKbTheme.current)
     val earsModifier = remember(earPx, earLeft, earRight, earColor) {
@@ -2790,7 +2797,7 @@ private fun DockedKeyboardFrame(
                 frameSize = it.size
             }
     }
-    val innerFrameModifier = remember(previewHeadroomPx, previewBand, resize, revealHeadroom, earPx, earBand) {
+    val innerFrameModifier = remember(previewHeadroomPx, previewBand, resize, revealHeadroom, topBandPx, earBand) {
         Modifier
             .fillMaxWidth()
             .keyPreviewHeadroom(previewHeadroomPx, previewBand)
@@ -2801,12 +2808,27 @@ private fun DockedKeyboardFrame(
                     Modifier.resizeHeadroom(resize)
                 },
             )
-            // Innermost, so the ears' band sits right on the board's top
-            // edge, under a bar row's held band and the bubbles' band.
-            .keyPreviewHeadroom(earPx, earBand)
+            // Innermost, so the ears' and floating pinyin preview's band sits right on
+            // the board's top edge, under a bar row's held band and the bubbles' band.
+            .keyPreviewHeadroom(topBandPx, earBand)
     }
     Box(modifier = outerFrameModifier) {
         Box(modifier = innerFrameModifier) {
+            if (pinyinFloatingOn) {
+                val earLeftDp = if (earsOn && earLeft) {
+                    earBehavior.boardInverseCornerDp.coerceIn(BoardCornerRadiusRange)
+                } else 0
+                val topLeftConvexDp = if (!earsOn && BoardCorner.TOP_LEFT in earBehavior.boardCorners) {
+                    earBehavior.boardCornerTopDp.coerceIn(BoardCornerRadiusRange)
+                } else 0
+                FloatingPinyinComposingPreview(
+                    barState = state,
+                    surfaceColor = earColor,
+                    earLeftDp = earLeftDp,
+                    topLeftConvexDp = topLeftConvexDp,
+                    modifier = Modifier.align(Alignment.TopStart),
+                )
+            }
             if (resize != null) {
                 ResizeHeadroomScrim()
                 ResizeWindowFit(resize)
@@ -4547,12 +4569,10 @@ private fun TopBar(
     // The strip is what typing changes: this is where the live fields come in.
     val state = withLiveTyping(barState)
     LaunchedEffect(state.composingPreview) { candidatePanel.resetForReading(state.composingPreview) }
-    Column(Modifier.fillMaxWidth()) {
-        PinyinComposingPreviewBar(state, onUnlockReading)
-        if (state.panel == PanelMode.CANDIDATES && state.settings.suggestionStrip.pinCandidateRow) {
-            CandidatePanelHeader(state, candidatePanel, onCandidate, onCandidatesExpand, suggestionHold.onCandidateAdjust)
-            return@Column
-        }
+    if (state.panel == PanelMode.CANDIDATES && state.settings.suggestionStrip.pinCandidateRow) {
+        CandidatePanelHeader(state, candidatePanel, onCandidate, onCandidatesExpand, suggestionHold.onCandidateAdjust)
+        return
+    }
     // "Show the toolbar instead" while suggestions are up; resets once the
     // suggestions go away so the bar returns to candidates next time.
     var toolbarOverride by remember { mutableStateOf(false) }
@@ -5450,7 +5470,28 @@ private fun TopBar(
     }
     }
     }
-    }
+}
+
+/** Floating Gboard-style pinyin preview capsule anchored at y=0 (top edge of board, 0px height). */
+@Composable
+private fun FloatingPinyinComposingPreview(
+    barState: KeyboardUiState,
+    surfaceColor: Color,
+    earLeftDp: Int,
+    topLeftConvexDp: Int,
+    modifier: Modifier = Modifier,
+) {
+    val live = withLiveTyping(barState)
+    PinyinComposingPreviewBar(
+        state = live,
+        surfaceColor = surfaceColor,
+        earLeftDp = earLeftDp,
+        topLeftConvexDp = topLeftConvexDp,
+        modifier = modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(0, 0) { placeable.place(0, -placeable.height) }
+        },
+    )
 }
 
 /**
@@ -8054,9 +8095,22 @@ private fun CandidateGridPanel(
     onCandidate: (String, Int) -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit = { _, _, _ -> },
     onPickReading: (String) -> Unit = {},
+    onBackspace: () -> Unit = {},
+    onEnter: () -> Unit = {},
 ) {
-    CandidatePanelBody(state, panel, onPickReading = onPickReading) { visible ->
-        CandidateGridContent(state, visible, onCandidate, onAdjust)
+    val gridScroll = rememberScrollState()
+    LaunchedEffect(state.composingPreview, state.lockedSyllableCount, panel.singleOnly) {
+        gridScroll.scrollTo(0)
+    }
+    CandidatePanelBody(
+        state = state,
+        panel = panel,
+        gridScroll = gridScroll,
+        onPickReading = onPickReading,
+        onBackspace = onBackspace,
+        onEnter = onEnter,
+    ) { visible ->
+        CandidateGridContent(state, visible, gridScroll, onCandidate, onAdjust)
     }
 }
 
@@ -8064,16 +8118,17 @@ private fun CandidateGridPanel(
 private fun CandidateGridContent(
     state: KeyboardUiState,
     visible: List<Int>?,
+    gridScroll: ScrollState,
     onCandidate: (String, Int) -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit,
 ) {
     if (state.settings.suggestionStrip.textScaleFor(state.language.id) <= PlainSuggestionTextScale) {
-        CandidateGrid(state, wordWidth = Dp.Infinity, visible, onCandidate, onAdjust)
+        CandidateGrid(state, wordWidth = Dp.Infinity, visible, gridScroll, onCandidate, onAdjust)
     } else {
         // How wide a word may be, for one past 160% that is wider (#1480).
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val wordWidth = maxWidth - CandidateGridPadding * 2 - CandidateGridChipPadding * 2
-            CandidateGrid(state, wordWidth, visible, onCandidate, onAdjust)
+            CandidateGrid(state, wordWidth, visible, gridScroll, onCandidate, onAdjust)
         }
     }
 }
@@ -8084,6 +8139,7 @@ private fun CandidateGrid(
     state: KeyboardUiState,
     wordWidth: Dp,
     visible: List<Int>?,
+    gridScroll: ScrollState,
     onCandidate: (String, Int) -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit,
 ) {
@@ -8099,7 +8155,7 @@ private fun CandidateGrid(
         modifier = Modifier
             .fillMaxWidth()
             .height(keyRowsHeight(state))
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(gridScroll)
             .padding(horizontal = CandidateGridPadding, vertical = 4.dp),
     ) {
         // A held candidate's menu (#580), over the grid it was held in.
@@ -18348,6 +18404,8 @@ private fun KeyboardBody(
                     onCandidate,
                     suggestionHold.onCandidateAdjust,
                     onPickReading = { onKey(Key(label = it, output = it, action = KeyAction.ReadingColumn)) },
+                    onBackspace = { onKey(Key(label = "", action = KeyAction.Delete)) },
+                    onEnter = { onKey(Key(label = "", action = KeyAction.Enter)) },
                 )
                 PanelMode.HANDWRITING -> HandwritingPanelHost(
                     state, panelCallbacks,
