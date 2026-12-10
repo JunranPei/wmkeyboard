@@ -137,6 +137,27 @@ public class HostIntegrationProbe {
         var nextCands = PinyinComposer.INSTANCE.candidates(restAfterPick, expLimit);
         check(!nextCands.isEmpty() && nextCands.get(0).equals("比较大"), "Expected 比较大 after committing 练: " + nextCands.stream().limit(5).toList());
         PinyinComposer.INSTANCE.clearLockedSyllables();
+        // Verify single valid tapped syllable is NOT rewritten by neighbor tap evidence (ni must stay ni, not bi),
+        // while invalid single syllable (liqn) and 2+ syllable tap typo (nixu -> 必须) still repair.
+        PinyinComposer.INSTANCE.setTapEvidence("ni", Map.of(0, Map.of('b', -0.5)));
+        var niTapCands = PinyinComposer.INSTANCE.candidates("ni", 20);
+        var niTapReads = PinyinComposer.INSTANCE.readings("ni");
+        check(!niTapCands.isEmpty() && niTapCands.get(0).equals("你") && !niTapCands.contains("比"),
+            "Single valid tap ni should not rewrite to bi: " + niTapCands.stream().limit(8).toList());
+        check(niTapReads.equals(List.of("ni")), "Expected readings [ni] for valid single tap ni, got " + niTapReads);
+        PinyinComposer.INSTANCE.setTapEvidence("liqn", Map.of(2, Map.of('a', -0.8)));
+        var liqnTapCands = PinyinComposer.INSTANCE.candidates("liqn", 20);
+        check(liqnTapCands.contains("连") || liqnTapCands.contains("脸"),
+            "Invalid single tap liqn should still repair to lian: " + liqnTapCands.stream().limit(8).toList());
+        PinyinComposer.INSTANCE.setTapEvidence("nihao", Map.of(0, Map.of('b', -0.5)));
+        var nihaoTapCands = PinyinComposer.INSTANCE.candidates("nihao", 20);
+        check(!nihaoTapCands.isEmpty() && nihaoTapCands.get(0).equals("你好"),
+            "Valid 2-syllable tap nihao should keep 你好 first: " + nihaoTapCands.stream().limit(5).toList());
+        PinyinComposer.INSTANCE.setTapEvidence("nixu", Map.of(0, Map.of('b', -0.5)));
+        var nixuTapCands = PinyinComposer.INSTANCE.candidates("nixu", 20);
+        check(nixuTapCands.contains("必须"),
+            "2-syllable tap typo nixu with b tap evidence should offer 必须: " + nixuTapCands.stream().limit(8).toList());
+        PinyinComposer.INSTANCE.setTapEvidence("", Map.of());
         check(PinyinComposer.INSTANCE.candidates("",20).isEmpty(),"Empty input");
         check(!PinyinComposer.INSTANCE.candidates("niha",20).isEmpty(),"Backspace");
         first("nihao","你好");

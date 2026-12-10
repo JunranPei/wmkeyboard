@@ -250,7 +250,11 @@ internal object EnhancedPinyinGraph {
                 includeSuffix(sp.to)
             }
         }
-        if (allowRepairs) for (i in 0 until end) {
+        val syllableCount = total % INITIAL
+        // Do not rewrite a single valid tapped syllable (e.g. "ni" -> "bi");
+        // tap typo repair only activates on invalid/abbreviated input or 2+ syllables.
+        val singleValidSyllable = end == n && total < INITIAL && syllableCount == 1
+        if (allowRepairs && !singleValidSyllable) for (i in 0 until end) {
             if (best[i] == INF || (!contextual && i !in originalPositions)) continue
             var start = i
             while (start < end && s[start] == '\'') start++
@@ -284,17 +288,20 @@ internal object EnhancedPinyinGraph {
                 }
                 val repairsAbbreviation = contextualRepair && best[i] + 1 + toEnd[j] < total - INITIAL / 2
                 if ((originalBoundary && (needsRepair || exact || closeTap)) || repairsAbbreviation) {
+                    val tapOnlyOnValid = exact && !needsRepair && !contextualRepair
                     for (p in window.indices) {
                         val evidence = taps[start + p]
                         val nearby = NEIGHBOURS[window[p]].orEmpty().toSet() +
                             evidence.orEmpty().filterValues { it >= -3.0 }.keys
                         for (c in nearby) {
-                            if (window.length < MIN_TYPO && (evidence?.get(c) ?: -9.0) < -1.5) continue
-                            offer(window.substring(0, p) + c + window.substring(p + 1), Kind.TYPO, evidence?.get(c))
+                            val rawPenalty = evidence?.get(c)
+                            if ((window.length < MIN_TYPO || tapOnlyOnValid) && (rawPenalty ?: -9.0) < -1.5) continue
+                            val penalty = if (exact && rawPenalty != null) minOf(rawPenalty - 1.0, -1.8) else rawPenalty
+                            offer(window.substring(0, p) + c + window.substring(p + 1), Kind.TYPO, penalty)
                         }
                     }
                 }
-                if (window.length >= MIN_TYPO) for (p in 0 until window.length - 1) {
+                if (window.length >= MIN_TYPO && (!exact || contextualRepair)) for (p in 0 until window.length - 1) {
                     offer(window.substring(0, p) + window[p + 1] + window[p] + window.substring(p + 2), Kind.SWAP)
                 }
                 if (!originalBoundary || !needsRepair || exact || window.length < MIN_TYPO) continue

@@ -137,9 +137,12 @@ object LibimePinyin {
             val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
             class Entry(val cand: Lattice.Cand, val pathRank: Int, val pathPenalty: Double, val itemRank: Int)
             val entries = ArrayList<Entry>()
+            val trimmed = buffer.trim('\'')
+            val singleValidTap = strokes.isEmpty() && '\'' !in trimmed && trimmed in PinyinSyllables.valid
+            val flags = fuzzyFlags(allowTypoCorrection = !singleValidTap)
             val paths = spellings(buffer, strokes, repairs, lockedPrefixEnd)
             for ((pathRank, path) in paths.withIndex()) {
-                val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), fuzzyFlags())
+                val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), flags)
                 for (index in fields.indices step 4) {
                     val end = fields[index + 1].toInt().coerceIn(0, path.text.length)
                     val consumed = path.offsets[end]
@@ -241,8 +244,14 @@ object LibimePinyin {
         }
     }
 
-    private fun fuzzyFlags(): Int {
-        var flags = (1 shl 14) or (1 shl 18) or (1 shl 19) or 1 // Inner, AdvancedTypo, Correction, CommonTypo.
+    private fun fuzzyFlags(allowTypoCorrection: Boolean = true): Int {
+        // Keep Inner (1<<14) and CommonTypo (1<<0); only enable keyboard-adjacency
+        // Correction (1<<19) and AdvancedTypo (1<<18) when input is multi-syllable,
+        // invalid/abbreviated, or glide-typed — never on a single valid tapped syllable.
+        var flags = (1 shl 14) or 1
+        if (allowTypoCorrection) {
+            flags = flags or (1 shl 18) or (1 shl 19)
+        }
         if (CjkConfig.fuzzyPinyin) {
             val bits = mapOf("an-ang" to 2, "en-eng" to 3, "ian-iang" to 4, "in-ing" to 5,
                 "uan-uang" to 7, "ch-c" to 8, "f-h" to 9, "n-l" to 10, "sh-s" to 11, "zh-z" to 12, "r-l" to 20)
