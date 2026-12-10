@@ -417,7 +417,7 @@ object PinyinComposer : Composer {
         } else emptyList()
         val shiftedTaps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == lower }?.penalties
             ?.filterKeys { it >= offset }?.mapKeys { (k, _) -> k - offset }.orEmpty()
-        val tailRanked = rank(tail, PinyinLearning.contextWord(), shiftedStrokes, shiftedTaps, GLIDE_STRIP_LIMIT, 0, emptyList())
+        val tailRanked = rank(tail, decodingContextWord(), shiftedStrokes, shiftedTaps, GLIDE_STRIP_LIMIT, 0, emptyList())
         if (tailRanked.isEmpty()) return emptyList()
         val singleCharacters = HashMap<String, Set<String>>()
         class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
@@ -789,6 +789,16 @@ object PinyinComposer : Composer {
         return ranked(buffer).getOrNull(index) ?: ranked(buffer, expanded = true).getOrNull(index)
     }
 
+    /** Preceding Hanzi context for LibIME/Lattice scoring, falling back to recent Hanzi tail when ngrams pack is absent. */
+    private fun decodingContextWord(): String? {
+        PinyinLearning.contextWord()?.let { return it }
+        if (!libimeDecoding || !LibimePinyin.available) return null
+        val tail = CjkContext.hanTail(CjkContext.before)
+        if (tail.isEmpty()) return null
+        val cp = tail.codePointCount(0, tail.length)
+        return if (cp <= 4) tail else tail.substring(tail.offsetByCodePoints(tail.length, -4))
+    }
+
     private fun ranked(buffer: String, expanded: Boolean = false): List<Cand> {
         if (buffer.isEmpty()) return emptyList()
         if (CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(buffer)) {
@@ -802,7 +812,7 @@ object PinyinComposer : Composer {
         val curLockedCount = lockedCount
         val curLockedEnd = lockedPrefixEnd
         val lockedSyllables = lockedSyllablesOf(buffer)
-        val context = PinyinLearning.contextWord()
+        val context = decodingContextWord()
         val strokes = if (enhancedDecoding) glideStrokes.filter { it.start >= curLockedEnd && it.matches(buffer) } else emptyList()
         val taps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == buffer }
         val key = buffer + '\u0000' + context.orEmpty() + "\u0000${taps?.version ?: 0}\u0000$curLockedCount:$curLockedEnd" +

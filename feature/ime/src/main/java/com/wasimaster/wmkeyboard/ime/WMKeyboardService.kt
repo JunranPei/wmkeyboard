@@ -28787,10 +28787,11 @@ open class WMKeyboardService : InputMethodService() {
         val rest = if (composer === PinyinComposer) PinyinComposer.remainderForChoice(buf, index, consumed, chosen) else null
         learnConversionPick(composer, buf, if (piece == null) index else -1)
         val remainingText = rest ?: buf.substring(consumed)
-        if (composer === PinyinComposer && PinyinComposer.fullPinyin && remainingText.isNotEmpty() && (index >= 0 || piece != null)) {
+        if (composer === PinyinComposer && PinyinComposer.fullPinyin && remainingText.isNotEmpty()) {
             // Stage partial Hanzi selection inside the composing preview instead of committing
-            // immediately, so the preview turns the picked syllable(s) into Hanzi and Backspace
-            // can undo the pick back to its pinyin syllables.
+            // immediately, so the preview turns the picked syllable(s) into Hanzi, Backspace
+            // can undo the pick back to its pinyin syllables, and the staged Hanzi feeds into
+            // LibIME context for decoding the remaining syllables.
             stagedPinyinPicks.addLast(
                 StagedHanziPick(
                     text = written,
@@ -36883,7 +36884,9 @@ open class WMKeyboardService : InputMethodService() {
             commitConversionPrefix(ic, candidate)
             return
         }
-        val checkLimit = if (composer === PinyinComposer && PinyinComposer.fullPinyin) {
+        val checkLimit = if (_uiState.value.panel == PanelMode.CANDIDATES) {
+            candidateGridLimit(composer)
+        } else if (composer === PinyinComposer && PinyinComposer.fullPinyin) {
             maxOf(PinyinComposer.quickCandidateLimit, composerIndex + 1)
         } else candidateGridLimit(composer)
         val current = composer.candidates(composing.toString(), checkLimit).getOrNull(composerIndex)

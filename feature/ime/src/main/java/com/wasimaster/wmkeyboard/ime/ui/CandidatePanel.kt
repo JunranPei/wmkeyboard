@@ -99,14 +99,14 @@ internal fun PinyinComposingPreviewBar(
     }
     val flushBottom = topLeftConvexDp == 0
     val shape = if (flushBottom) {
-        RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)
+        RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
     } else {
-        RoundedCornerShape(10.dp)
+        RoundedCornerShape(12.dp)
     }
-    val lockedBg = MaterialTheme.colorScheme.primaryContainer
-    val lockedFg = MaterialTheme.colorScheme.onPrimaryContainer
+    val containerColor = if (flushBottom) surfaceColor else MaterialTheme.colorScheme.surfaceContainerHigh
+    val lockedBg = MaterialTheme.colorScheme.secondaryContainer
+    val lockedFg = MaterialTheme.colorScheme.onSecondaryContainer
     val unlockedFg = MaterialTheme.colorScheme.onSurface
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
     val label = buildAnnotatedString {
         if (staged.isNotEmpty()) {
             withStyle(SpanStyle(color = unlockedFg, fontWeight = FontWeight.Medium)) {
@@ -132,11 +132,10 @@ internal fun PinyinComposingPreviewBar(
     }
     Box(
         modifier = modifier
-            .padding(start = startInset, end = 8.dp, bottom = if (flushBottom) 0.dp else 2.dp)
+            .padding(start = startInset, end = 8.dp, bottom = if (flushBottom) 0.dp else 3.dp)
             .clip(shape)
-            .background(surfaceColor)
-            .border(0.5.dp, borderColor, shape)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .background(containerColor)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
