@@ -946,6 +946,7 @@ import com.wasimaster.wmkeyboard.core.input.composer.PinyinDecodingMode
 import com.wasimaster.wmkeyboard.core.input.composer.LibimeAssets
 import com.wasimaster.wmkeyboard.core.input.composer.LibimePinyin
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinGlide
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinSyllableGlideDecoder
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinLearning
 import com.wasimaster.wmkeyboard.core.input.composer.CandidateAdjustment
 import com.wasimaster.wmkeyboard.core.input.composer.HanPhraseTable
@@ -38964,11 +38965,53 @@ open class WMKeyboardService : InputMethodService() {
         /** A frame of a stroke still being drawn, which may decode under a smaller budget. */
         preview: Boolean = false,
     ): GlideReading = trace(ImeTrace.GLIDE_DECODE) {
+        val state = _uiState.value
+        if (state.composer === PinyinComposer && PinyinComposer.enhancedDecoding && PinyinComposer.fullPinyin) {
+            val pinyinReading = decodePinyinSyllableGlide(points, keys, keyWidthPx, preview)
+            if (pinyinReading != null) {
+                val pinned = pinnedReading(pinyinReading, points, keys, keyWidthPx)
+                return@trace if (phrase) pinned else inStripOrder(pinned)
+            }
+        }
         val reading = decodeStroke(points, keys, keyWidthPx, guessAhead, openHead, openTail, phrase, preview)
         val pinned = pinnedReading(reading, points, keys, keyWidthPx)
         // A phrase picks its words from everything read, in the decoder's own
         // order, and puts them in the strip's order afterwards.
         if (phrase) pinned else inStripOrder(pinned)
+    }
+
+    private fun decodePinyinSyllableGlide(
+        points: List<GesturePoint>,
+        keys: List<KeyCenter>,
+        keyWidthPx: Float,
+        preview: Boolean,
+    ): GlideReading? {
+        if (points.size < 2 || keyWidthPx <= 0f) return null
+        val xs = FloatArray(points.size) { points[it].x }
+        val ys = FloatArray(points.size) { points[it].y }
+        val centers = HashMap<Char, Pair<Float, Float>>(32)
+        for (k in keys) {
+            if (k.codePoint in 'a'.code..'z'.code || k.codePoint in 'A'.code..'Z'.code) {
+                centers[k.codePoint.toChar().lowercaseChar()] = k.x to k.y
+            }
+        }
+        if (centers.size < 20) return null
+        val limit = if (preview) 4 else maxOf(glideDecodeLimit(), PinyinGlide.READING_POOL)
+        val results = PinyinSyllableGlideDecoder.decode(
+            xs = xs,
+            ys = ys,
+            keyCenters = centers,
+            keyWidthPx = keyWidthPx,
+            limit = limit,
+            preview = preview,
+            rescoreWithLibime = !preview,
+            context = CjkContext.before.takeIf { it.isNotEmpty() },
+        )
+        if (results.isEmpty()) return null
+        val words = results.map { it.spelling }
+        val scores = results.map { it.score }
+        val closeCall = scores.size >= 2 && (scores[0] - scores[1]) < 1.5
+        return GlideReading(words = words, closeCall = closeCall, scores = scores)
     }
 
     /**

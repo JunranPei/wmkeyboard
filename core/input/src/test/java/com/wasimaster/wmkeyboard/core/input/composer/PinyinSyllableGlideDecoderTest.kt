@@ -1,0 +1,137 @@
+package com.wasimaster.wmkeyboard.core.input.composer
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class PinyinSyllableGlideDecoderTest {
+
+    private val keyWidth = 100f
+    private val qwerty: Map<Char, Pair<Float, Float>> = buildMap {
+        val rows = listOf(
+            "qwertyuiop" to 0f,
+            "asdfghjkl" to 0.5f,
+            "zxcvbnm" to 1.5f,
+        )
+        rows.forEachIndexed { r, (letters, xOff) ->
+            letters.forEachIndexed { c, ch ->
+                put(ch, ((c + xOff + 0.5f) * keyWidth) to ((r + 0.5f) * keyWidth))
+            }
+        }
+    }
+
+    @Before
+    fun setUp() {
+        val valid = setOf(
+            "a", "ai", "an", "ang", "ao", "ba", "bai", "ban", "bang", "bao", "bei", "ben", "beng", "bi", "bian", "biao", "bie", "bin", "bing", "bo", "bu",
+            "ca", "cai", "can", "cang", "cao", "ce", "cen", "ceng", "cha", "chai", "chan", "chang", "chao", "che", "chen", "cheng", "chi", "chong", "chou", "chu", "chuai", "chuan", "chuang", "chui", "chun", "chuo", "ci", "cong", "cou", "cu", "cuan", "cui", "cun", "cuo",
+            "da", "dai", "dan", "dang", "dao", "de", "dei", "den", "deng", "di", "dian", "diao", "die", "ding", "diu", "dong", "dou", "du", "duan", "dui", "dun", "duo",
+            "e", "ei", "en", "eng", "er",
+            "fa", "fan", "fang", "fei", "fen", "feng", "fo", "fou", "fu",
+            "ga", "gai", "gan", "gang", "gao", "ge", "gei", "gen", "geng", "gong", "gou", "gu", "gua", "guai", "guan", "guang", "gui", "gun", "guo",
+            "ha", "hai", "han", "hang", "hao", "he", "hei", "hen", "heng", "hong", "hou", "hu", "hua", "huai", "huan", "huang", "hui", "hun", "huo",
+            "ji", "jia", "jian", "jiang", "jiao", "jie", "jin", "jing", "jiong", "jiu", "ju", "juan", "jue", "jun",
+            "ka", "kai", "kan", "kang", "kao", "ke", "ken", "keng", "kong", "kou", "ku", "kua", "kuai", "kuan", "kuang", "kui", "kun", "kuo",
+            "la", "lai", "lan", "lang", "lao", "le", "lei", "leng", "li", "lia", "lian", "liang", "liao", "lie", "lin", "ling", "liu", "long", "lou", "lu", "luan", "lue", "lun", "luo", "lv", "lve",
+            "ma", "mai", "man", "mang", "mao", "me", "mei", "men", "meng", "mi", "mian", "miao", "mie", "min", "ming", "miu", "mo", "mou", "mu",
+            "na", "nai", "nan", "nang", "nao", "ne", "nei", "nen", "neng", "ni", "nian", "niang", "niao", "nie", "nin", "ning", "niu", "nong", "nou", "nu", "nuan", "nue", "nuo", "nv", "nve",
+            "o", "ou",
+            "pa", "pai", "pan", "pang", "pao", "pei", "pen", "peng", "pi", "pian", "piao", "pie", "pin", "ping", "po", "pou", "pu",
+            "qi", "qia", "qian", "qiang", "qiao", "qie", "qin", "qing", "qiong", "qiu", "qu", "quan", "que", "qun",
+            "ran", "rang", "rao", "re", "ren", "reng", "ri", "rong", "rou", "ru", "ruan", "rui", "run", "ruo",
+            "sa", "sai", "san", "sang", "sao", "se", "sen", "seng", "sha", "shai", "shan", "shang", "shao", "she", "shei", "shen", "sheng", "shi", "shou", "shu", "shua", "shuai", "shuan", "shuang", "shui", "shun", "shuo", "si", "song", "sou", "su", "suan", "sui", "sun", "suo",
+            "ta", "tai", "tan", "tang", "tao", "te", "teng", "ti", "tian", "tiao", "tie", "ting", "tong", "tou", "tu", "tuan", "tui", "tun", "tuo",
+            "wa", "wai", "wan", "wang", "wei", "wen", "weng", "wo", "wu",
+            "xi", "xia", "xian", "xiang", "xiao", "xie", "xin", "xing", "xiong", "xiu", "xu", "xuan", "xue", "xun",
+            "ya", "yan", "yang", "yao", "ye", "yi", "yin", "ying", "yo", "yong", "you", "yu", "yuan", "yue", "yun",
+            "za", "zai", "zan", "zang", "zao", "ze", "zei", "zen", "zeng", "zha", "zhai", "zhan", "zhang", "zhao", "zhe", "zhei", "zhen", "zheng", "zhi", "zhong", "zhou", "zhu", "zhua", "zhuai", "zhuan", "zhuang", "zhui", "zhun", "zhuo", "zi", "zong", "zou", "zu", "zuan", "zui", "zun", "zuo",
+        )
+        PinyinSyllables.valid = valid
+    }
+
+    /** Generates a realistic swipe trajectory with optional corner-cutting (0f = crisp, 0.25f = fast thumb). */
+    private fun swipePath(spelling: String, cornerCut: Float = 0f): Pair<FloatArray, FloatArray> {
+        val rawPts = spelling.map { qwerty.getValue(it) }
+        val waypoints = ArrayList<Pair<Float, Float>>()
+        for (i in rawPts.indices) {
+            if (i == 0 || i == rawPts.lastIndex || cornerCut <= 0f) {
+                waypoints.add(rawPts[i])
+            } else {
+                val prev = rawPts[i - 1]
+                val cur = rawPts[i]
+                val next = rawPts[i + 1]
+                // Pull interior corner inward toward the chord midpoint, capped at 0.75 key widths
+                // to model realistic thumb corner-cutting without landing on a key 1.5 keys away.
+                val dx = (prev.first + next.first) * 0.5f - cur.first
+                val dy = (prev.second + next.second) * 0.5f - cur.second
+                val prevLen = kotlin.math.hypot((cur.first - prev.first).toDouble(), (cur.second - prev.second).toDouble()).toFloat()
+                val nextLen = kotlin.math.hypot((next.first - cur.first).toDouble(), (next.second - cur.second).toDouble()).toFloat()
+                val rawShift = kotlin.math.hypot(dx.toDouble(), dy.toDouble()).toFloat() * cornerCut
+                val maxShift = minOf(0.45f * keyWidth, 0.25f * minOf(prevLen, nextLen))
+                val scale = if (rawShift > maxShift && rawShift > 1e-4f) cornerCut * (maxShift / rawShift) else cornerCut
+                waypoints.add((cur.first + dx * scale) to (cur.second + dy * scale))
+            }
+        }
+        val xs = ArrayList<Float>()
+        val ys = ArrayList<Float>()
+        val stepsPerSeg = 8
+        for (i in 0 until waypoints.size - 1) {
+            val (x0, y0) = waypoints[i]
+            val (x1, y1) = waypoints[i + 1]
+            for (s in 0 until stepsPerSeg) {
+                val f = s.toFloat() / stepsPerSeg
+                xs.add(x0 + (x1 - x0) * f)
+                ys.add(y0 + (y1 - y0) * f)
+            }
+        }
+        xs.add(waypoints.last().first)
+        ys.add(waypoints.last().second)
+        return xs.toFloatArray() to ys.toFloatArray()
+    }
+
+    private fun decodeSpelling(spelling: String, cornerCut: Float = 0f): List<PinyinSyllableGlideDecoder.Result> {
+        val (xs, ys) = swipePath(spelling, cornerCut)
+        return PinyinSyllableGlideDecoder.decode(
+            xs = xs,
+            ys = ys,
+            keyCenters = qwerty,
+            keyWidthPx = keyWidth,
+            limit = 64,
+            preview = false,
+            rescoreWithLibime = false,
+        )
+    }
+
+    @Test
+    fun decodesOneToSixSyllableSwipesAccurately() {
+        val cases = listOf(
+            "ni" to 1,
+            "lian" to 1,
+            "nihao" to 2,
+            "zhongguo" to 2,
+            "jinnian" to 2,
+            "nijuedene" to 4,
+            "lianbijiaoda" to 4,
+            "womenyiqiquchifan" to 7,
+        )
+        for ((spelling, expectedSyls) in cases) {
+            val results = decodeSpelling(spelling, cornerCut = 0f)
+            assertTrue("No results for $spelling", results.isNotEmpty())
+            val top24 = results.take(24).map { it.spelling }
+            assertTrue("Expected $spelling in top 24 (pure geometry, no LM), got ${top24.take(12)}", spelling in top24)
+            val matched = results.first { it.spelling == spelling }
+            assertEquals("Syllable count mismatch for $spelling: ${matched.syllables}", expectedSyls, matched.syllables.size)
+        }
+    }
+
+    @Test
+    fun decodesCornerCutMultiSyllableSwipes() {
+        val cases = listOf("nihao", "nijuedene", "lianbijiaoda", "wojintian", "wojintianhenkaixin", "womenyiqiquchifan")
+        for (spelling in cases) {
+            val results = decodeSpelling(spelling, cornerCut = 0.10f)
+            val top64 = results.take(64).map { it.spelling }
+            assertTrue("Expected corner-cut $spelling in top 64 (pure geometry, no LM), got ${top64.take(12)}", spelling in top64)
+        }
+    }
+}

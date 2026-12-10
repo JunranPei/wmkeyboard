@@ -158,6 +158,72 @@ public class HostIntegrationProbe {
         check(nixuTapCands.contains("必须"),
             "2-syllable tap typo nixu with b tap evidence should offer 必须: " + nixuTapCands.stream().limit(8).toList());
         PinyinComposer.INSTANCE.setTapEvidence("", Map.of());
+        // Verify multi-syllable syllable-loop glide decoder + LibIME sentence rescoring on realistic corner-cut paths.
+        Map<Character, kotlin.Pair<Float, Float>> qwerty = new HashMap<>();
+        String[] rows = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+        float[] xOff = {0f, 0.5f, 1.5f};
+        float kw = 100f;
+        for (int r = 0; r < rows.length; r++) {
+            for (int c = 0; c < rows[r].length(); c++) {
+                qwerty.put(rows[r].charAt(c), new kotlin.Pair<>((c + xOff[r] + 0.5f) * kw, (r + 0.5f) * kw));
+            }
+        }
+        for (String[] glideCase : new String[][] {
+            {"nijuedene", "你觉得呢"},
+            {"lianbijiaoda", "脸比较大"},
+            {"wojintianhenkaixin", "我今天很开心"},
+            {"womenyiqiquchifan", "我们一起去吃饭"},
+        }) {
+            String targetPinyin = glideCase[0];
+            String expectedHanzi = glideCase[1];
+            int len = targetPinyin.length();
+            float[] wx = new float[len];
+            float[] wy = new float[len];
+            for (int i = 0; i < len; i++) {
+                var pt = qwerty.get(targetPinyin.charAt(i));
+                wx[i] = pt.getFirst();
+                wy[i] = pt.getSecond();
+            }
+            // Apply realistic corner cutting (10% toward chord midpoint, capped at 0.40 key widths
+            // and 25% of the shorter adjacent segment so adjacent keys like n->b or i->j->i don't collapse).
+            float[] cx = wx.clone();
+            float[] cy = wy.clone();
+            for (int i = 1; i < len - 1; i++) {
+                float dx = (wx[i - 1] + wx[i + 1]) * 0.5f - wx[i];
+                float dy = (wy[i - 1] + wy[i + 1]) * 0.5f - wy[i];
+                float prevLen = (float) Math.hypot(wx[i] - wx[i - 1], wy[i] - wy[i - 1]);
+                float nextLen = (float) Math.hypot(wx[i + 1] - wx[i], wy[i + 1] - wy[i]);
+                float rawShift = (float) Math.hypot(dx, dy) * 0.10f;
+                float maxShift = Math.min(0.40f * kw, 0.25f * Math.min(prevLen, nextLen));
+                float scale = (rawShift > maxShift && rawShift > 1e-4f) ? 0.10f * (maxShift / rawShift) : 0.10f;
+                cx[i] = wx[i] + dx * scale;
+                cy[i] = wy[i] + dy * scale;
+            }
+            int segSteps = 8;
+            int totalPts = (len - 1) * segSteps + 1;
+            float[] xs = new float[totalPts];
+            float[] ys = new float[totalPts];
+            int k = 0;
+            for (int i = 0; i < len - 1; i++) {
+                for (int s = 0; s < segSteps; s++) {
+                    float f = (float) s / segSteps;
+                    xs[k] = cx[i] + (cx[i + 1] - cx[i]) * f;
+                    ys[k] = cy[i] + (cy[i + 1] - cy[i]) * f;
+                    k++;
+                }
+            }
+            xs[k] = cx[len - 1];
+            ys[k] = cy[len - 1];
+            long tStart = System.nanoTime();
+            var decoded = PinyinSyllableGlideDecoder.INSTANCE.decode(xs, ys, qwerty, kw, 16, false, true, null);
+            double ms = (System.nanoTime() - tStart) / 1_000_000.0;
+            check(!decoded.isEmpty(), "Empty glide decode for " + targetPinyin);
+            String topSpelled = decoded.get(0).getSpelling();
+            check(targetPinyin.equals(topSpelled), "Glide " + targetPinyin + " top1=" + topSpelled + " top5=" + decoded.stream().limit(5).map(r -> r.getSpelling()).toList());
+            var cands = PinyinComposer.INSTANCE.candidates(topSpelled, 16);
+            check(!cands.isEmpty() && expectedHanzi.equals(cands.get(0)), "Glide Hanzi " + targetPinyin + " -> " + cands.stream().limit(5).toList());
+            System.out.printf(Locale.ROOT, "glide:%s\t%s\t%.2f ms%n", targetPinyin, cands.get(0), ms);
+        }
         check(PinyinComposer.INSTANCE.candidates("",20).isEmpty(),"Empty input");
         check(!PinyinComposer.INSTANCE.candidates("niha",20).isEmpty(),"Backspace");
         first("nihao","你好");

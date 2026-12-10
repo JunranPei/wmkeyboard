@@ -218,6 +218,24 @@ object LibimePinyin {
         }
     }
 
+    /** Fast top-1 sentence log-probability (in nats) for rescoring multi-syllable glide paths. */
+    @Synchronized
+    internal fun sentenceScore(pinyin: String, context: String?): Double? {
+        if (!available || pinyin.isEmpty() || pinyin.length > 144) return null
+        return try {
+            val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
+            val fields = LibimeNative.decode(handle, pinyin, words, 1, 0)
+            if (fields.size < 4) return null
+            val end = fields[1].toInt().coerceIn(0, pinyin.length)
+            if (end != pinyin.length) return null
+            fields[3].toDouble() * ln(10.0)
+        } catch (_: Exception) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
+    }
+
     /** Exact single-syllable lookup preserving LibIME's native frequency order and HanLevels tiering. */
     @Synchronized
     internal fun decodeSingleSyllable(syllable: String, context: String?, limit: Int = 64): List<Lattice.Cand> {
