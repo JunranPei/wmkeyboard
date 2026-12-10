@@ -283,6 +283,19 @@ public class HostIntegrationProbe {
                 "Full sentence should still outrank 1-syllable learned prefix: " + fullSent);
             check("ni'jue'de'ne".equals(PinyinComposer.INSTANCE.previewParts("nijuedene").getSecond()),
                 "Preview for nijuedene must keep all 4 syllables, got " + PinyinComposer.INSTANCE.previewParts("nijuedene"));
+            // Verify locking the first syllable of a multi-syllable stroke preserves tail alternatives
+            // and aligns the left rail with the top candidate/preview (e.g. jue'dong -> ding first, then dong).
+            PinyinComposer.INSTANCE.clearLockedSyllables();
+            PinyinComposer.INSTANCE.clearGlideStrokes();
+            PinyinComposer.INSTANCE.appendGlideStroke(new PinyinGlide.Stroke(0, "juedong",
+                List.of(new PinyinGlide.Alternative("jueding", -0.8))));
+            String lockedJue = PinyinComposer.INSTANCE.pickReading("juedong", "jue");
+            check("jue'dong".equals(lockedJue), "Expected locked buffer jue'dong, got " + lockedJue);
+            var nextRail = PinyinComposer.INSTANCE.readings(lockedJue);
+            check(!nextRail.isEmpty() && "ding".equals(nextRail.get(0)) && nextRail.contains("dong"),
+                "After locking jue on juedong/jueding, left rail should lead with ding and keep dong: " + nextRail);
+            PinyinComposer.INSTANCE.clearLockedSyllables();
+            PinyinComposer.INSTANCE.clearGlideStrokes();
         } finally {
             CjkLearning.INSTANCE.setStore(prevStore);
         }
