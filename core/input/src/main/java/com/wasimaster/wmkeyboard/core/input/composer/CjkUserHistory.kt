@@ -213,6 +213,14 @@ class CjkUserHistory(private val storageFile: File?) {
     fun countFor(namespace: String, reading: String, word: String): Int =
         picks[namespace]?.get(reading)?.get(word) ?: 0
 
+    /** Learned words for [reading] in [namespace], ordered by pick count descending. */
+    @Synchronized
+    fun wordsFor(namespace: String, reading: String): List<Pair<String, Int>> =
+        picks[namespace]?.get(reading)?.entries
+            ?.sortedByDescending { it.value }
+            ?.map { it.key to it.value }
+            .orEmpty()
+
     /** What the candidate menu has said about words in [namespace], or null when nothing. */
     fun adjustFor(namespace: String): WordAdjust? = adjustments[namespace]
 

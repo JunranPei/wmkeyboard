@@ -247,6 +247,32 @@ public class HostIntegrationProbe {
             check(!decoded.isEmpty() && singleSyl.equals(decoded.get(0).getSpelling()),
                 "Single-syllable glide " + singleSyl + " got " + decoded.stream().limit(4).map(r -> r.getSpelling()).toList());
         }
+        // Verify unfinished tapped initial/syllable preview does NOT auto-expand to highest-probability syllable,
+        // while candidates still recommend normally.
+        check("d".equals(PinyinComposer.INSTANCE.previewParts("d").getSecond()),
+            "Preview for d should stay d, got " + PinyinComposer.INSTANCE.previewParts("d"));
+        check("zh".equals(PinyinComposer.INSTANCE.previewParts("zh").getSecond()),
+            "Preview for zh should stay zh, got " + PinyinComposer.INSTANCE.previewParts("zh"));
+        var dCands = PinyinComposer.INSTANCE.candidates("d", 10);
+        check(!dCands.isEmpty() && "的".equals(dCands.get(0)), "Candidates for d should lead with 的: " + dCands);
+        // Verify autonomous learning and custom phrase memory work in LibIME mode.
+        var prevStore = CjkLearning.INSTANCE.getStore();
+        CjkLearning.INSTANCE.setStore(new CjkUserHistory(null));
+        CjkLearning.INSTANCE.setEnabled(true);
+        try {
+            CjkLearning.INSTANCE.learn(PinyinLearning.NAMESPACE, "xingyuci", "星语词");
+            var learnedCands = PinyinComposer.INSTANCE.candidates("xingyuci", 10);
+            check(!learnedCands.isEmpty() && "星语词".equals(learnedCands.get(0)),
+                "User-learned phrase should rank #1 in LibIME mode: " + learnedCands);
+            var niBefore = PinyinComposer.INSTANCE.candidates("nihao", 10);
+            check(niBefore.contains("拟好"), "Expected 拟好 in nihao candidates: " + niBefore);
+            CjkLearning.INSTANCE.learn(PinyinLearning.NAMESPACE, "nihao", "拟好");
+            var niAfter = PinyinComposer.INSTANCE.candidates("nihao", 10);
+            check(!niAfter.isEmpty() && "拟好".equals(niAfter.get(0)),
+                "Learned choice 拟好 should immediately rank #1 after cache invalidation: " + niAfter);
+        } finally {
+            CjkLearning.INSTANCE.setStore(prevStore);
+        }
         check(PinyinComposer.INSTANCE.candidates("",20).isEmpty(),"Empty input");
         check(!PinyinComposer.INSTANCE.candidates("niha",20).isEmpty(),"Backspace");
         first("nihao","你好");

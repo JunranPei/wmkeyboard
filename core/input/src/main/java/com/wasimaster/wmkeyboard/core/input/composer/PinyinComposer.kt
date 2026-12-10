@@ -188,17 +188,21 @@ object PinyinComposer : Composer {
         val lockedText = locked.joinToString("'")
         val tail = raw.substring(lockedPrefixEnd).trimStart('\'')
         if (tail.isEmpty()) return lockedText to ""
-        // Prefer the top-1 decoded candidate's reading for the unlocked tail so typos/glides
-        // preview as clean segmented syllables (e.g. liqnbijiaoda -> lian'bi'jiao'da).
+        // Prefer the top-1 decoded candidate's reading for glide strokes or same-length typo
+        // repairs (e.g. liqnbijiaoda -> lian'bi'jiao'da), but never auto-expand an unfinished
+        // tapped initial/syllable (e.g. "d" stays "d", "zh" stays "zh") while the user may still type.
+        val hasGlide = enhancedDecoding && glideStrokes.any { it.matches(raw) }
         val topReading = ranked(raw, expanded = false).firstOrNull { !it.special }?.reading.orEmpty()
         val lockedJoined = locked.joinToString("")
-        val tailReading = if (lockedJoined.isNotEmpty() && topReading.startsWith(lockedJoined)) {
+        val rawTailReading = if (lockedJoined.isNotEmpty() && topReading.startsWith(lockedJoined)) {
             topReading.substring(lockedJoined.length)
         } else if (lockedJoined.isEmpty()) {
             topReading
         } else {
             ""
         }
+        val cleanTailLen = tail.count { it != '\'' }
+        val tailReading = if (!hasGlide && rawTailReading.length > cleanTailLen) "" else rawTailReading
         val segmentedTail = segmentForPreview(tailReading.ifEmpty { tail })
         return lockedText to segmentedTail
     }
@@ -623,6 +627,8 @@ object PinyinComposer : Composer {
             written = cand.text,
         )
         PinyinLearning.picked(pick) { keys, history -> decode(keys, null, history, emptyList(), emptyMap())?.firstOrNull()?.text }
+        cache.clear()
+        expandedCache.clear()
     }
 
     /**
@@ -649,6 +655,8 @@ object PinyinComposer : Composer {
         CjkLearning.learn(NAMESPACE, reading, word)
         if (previous != null) CjkLearning.learnPair(NAMESPACE, previous, word)
         PinyinLearning.interrupt()
+        cache.clear()
+        expandedCache.clear()
     }
 
     private fun doublePinyinTable(): DoublePinyin.Table? {
@@ -925,8 +933,13 @@ object PinyinComposer : Composer {
             val libime = if (libimeDecoding && CjkConfig.jianpin) {
                 LibimePinyin.decode(buffer, context, liveStrokes, libimeRepairs, limit, lockedEnd, lockedSyllables)
             } else null
-            // When LibIME already produced candidates, skip redundant legacy Lattice.decode.
-            if (!libime.isNullOrEmpty()) return libime
+            // When LibIME already produced candidates, merge user-learned phrases and personal
+            // words in O(1) lookup (skipping redundant legacy Lattice.decode) so autonomous
+            // learning and user memory remain fully active alongside LibIME.
+            if (!libime.isNullOrEmpty()) {
+                val learned = learnedCandidatesFor(buffer, lockedSyllables)
+                return if (learned.isEmpty()) libime else (learned + libime).distinctBy { it.text }.take(limit)
+            }
             val standard = if (!enhancedDecoding) PinyinGraph.build(buffer, valid, jianpin(), ::arcsFor) else null
             val literal = (built?.graph ?: standard?.graph)?.takeIf { (built?.units ?: standard!!.units) <= MAX_LATTICE_UNITS }
                 ?: if (built == null && strokes.isNotEmpty() && buffer.length <= MAX_LATTICE_UNITS * 6) {
@@ -967,12 +980,65 @@ object PinyinComposer : Composer {
             CjkDictionaries.pinyin,
             CjkDictionaries.pinyinNgrams,
             opts,
-            history,
+            history ?: CjkLearning.userData(NAMESPACE),
             Lattice.UserScope.ALL,
             context,
         )
         val legacy = if (lockedSyllables.isEmpty()) rawLegacy else rawLegacy.filter { matchesLocked(it.reading, lockedSyllables) }
         return if (libime.isNullOrEmpty()) legacy else (libime + legacy).distinctBy { it.text }
+    }
+
+    /**
+     * Fast O(1) lookup of user-learned phrases ([CjkLearning]) and personal dictionary words
+     * ([PinyinPersonalWords]) covering the full [buffer] or its leading syllable prefixes,
+     * so LibIME mode preserves full autonomous learning and user memory without running
+     * legacy [Lattice.decode].
+     */
+    private fun learnedCandidatesFor(buffer: String, lockedSyllables: List<String>): List<Lattice.Cand> {
+        val store = CjkLearning.store
+        val personal = PinyinPersonalWords.readings
+        if (store == null && personal.isEmpty()) return emptyList()
+        val hasLearned = store != null && !store.isEmptyFor(NAMESPACE)
+        if (!hasLearned && personal.isEmpty()) return emptyList()
+        val out = ArrayList<Lattice.Cand>()
+        val seen = HashSet<String>()
+        // Build (consumedInBuffer, cleanReading) pairs from longest (full buffer) down to first syllable.
+        val spans = ArrayList<Pair<Int, String>>()
+        val cleanFull = buffer.replace("'", "")
+        if (cleanFull.isNotEmpty()) spans.add(buffer.length to cleanFull)
+        val segs = segmentFullPinyinDp(cleanFull, PinyinSyllables.valid)
+        if (segs.size > 1) {
+            var cleanAcc = ""
+            var rawIdx = 0
+            for (i in 0 until segs.size - 1) {
+                val syl = segs[i]
+                cleanAcc += syl
+                var matched = 0
+                while (rawIdx < buffer.length && matched < syl.length) {
+                    if (buffer[rawIdx] != '\'') matched++
+                    rawIdx++
+                }
+                if (rawIdx < buffer.length && buffer[rawIdx] == '\'') rawIdx++
+                spans.add(rawIdx to cleanAcc)
+            }
+            spans.sortByDescending { it.first }
+        }
+        for ((consumed, reading) in spans) {
+            if (!matchesLocked(reading, lockedSyllables)) continue
+            if (hasLearned) {
+                for ((word, count) in store.wordsFor(NAMESPACE, reading)) {
+                    if (seen.add(word)) {
+                        out.add(Lattice.Cand(word, consumed, count.toDouble(), reading))
+                    }
+                }
+            }
+            personal[reading]?.forEach { (word, count) ->
+                if (seen.add(word)) {
+                    out.add(Lattice.Cand(word, consumed, count.toDouble(), reading))
+                }
+            }
+        }
+        return out
     }
 
     private fun matchesLocked(reading: String, lockedSyllables: List<String>): Boolean {
@@ -998,7 +1064,7 @@ object PinyinComposer : Composer {
     ): List<Cand> {
         // Nothing to decode: fall back to plain prefix lookup, which cannot
         // offer a prefix commit but always answers.
-        val found = decode(buffer, context, CjkLearning.userData(NAMESPACE), strokes, taps, limit, lockedEnd, lockedSyllables)
+        val found = decode(buffer, context, null, strokes, taps, limit, lockedEnd, lockedSyllables)
             ?: return CjkDictionaries.pinyin.candidates(buffer, limit)
                 .flatMap { word -> HanVariant.traditionalForms(word).map { Cand(it, buffer.length, buffer, word) } }
                 .distinctBy { it.text }
@@ -1024,6 +1090,8 @@ object PinyinComposer : Composer {
         val cand = candidateAt(buffer.lowercase(), index) ?: return
         if (cand.special) return
         CjkLearning.adjust(NAMESPACE, cand.reading, cand.text, cand.source, adjustment)
+        cache.clear()
+        expandedCache.clear()
     }
 
     /**
