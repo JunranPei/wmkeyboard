@@ -88,6 +88,7 @@ internal fun PinyinComposingPreviewBar(
     if (state.composer !== PinyinComposer || !PinyinComposer.fullPinyin) return
     val fallback = state.composingPreview
     if (fallback.isEmpty()) return
+    val staged = state.composingStagedHanzi
     val locked = state.composingLockedPrefix.replace('\'', ' ').trim()
     val unlocked = state.composingUnlockedSuffix.replace('\'', ' ').trim()
     val fallbackText = fallback.replace('\'', ' ').trim()
@@ -107,6 +108,12 @@ internal fun PinyinComposingPreviewBar(
     val unlockedFg = MaterialTheme.colorScheme.onSurface
     val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
     val label = buildAnnotatedString {
+        if (staged.isNotEmpty()) {
+            withStyle(SpanStyle(color = unlockedFg, fontWeight = FontWeight.Medium)) {
+                append(staged)
+            }
+            if (locked.isNotEmpty() || unlocked.isNotEmpty()) append(' ')
+        }
         if (locked.isNotEmpty()) {
             withStyle(SpanStyle(background = lockedBg, color = lockedFg, fontWeight = FontWeight.Medium)) {
                 append(" $locked ")
@@ -117,7 +124,7 @@ internal fun PinyinComposingPreviewBar(
                     append(unlocked)
                 }
             }
-        } else {
+        } else if (unlocked.isNotEmpty() || staged.isEmpty()) {
             withStyle(SpanStyle(color = unlockedFg, textDecoration = TextDecoration.Underline)) {
                 append(unlocked.ifEmpty { fallbackText })
             }

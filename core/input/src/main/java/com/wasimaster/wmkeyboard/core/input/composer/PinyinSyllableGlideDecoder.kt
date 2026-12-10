@@ -44,8 +44,8 @@ object PinyinSyllableGlideDecoder {
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
     private const val MAX_EDGES_PER_START_SYLLABLE = 2
-    private const val DEFAULT_BEAM_WIDTH = 72
-    private const val PREVIEW_BEAM_WIDTH = 20
+    private const val DEFAULT_BEAM_WIDTH = 52
+    private const val PREVIEW_BEAM_WIDTH = 18
 
     private class TrieNode(val letter: Int) {
         val children = IntArray(26) { -1 }
@@ -388,9 +388,9 @@ object PinyinSyllableGlideDecoder {
             val list = edgesFrom[t0]
             if (list.size > 1) {
                 list.sortBy { it.cost }
-                val cutoff = list[0].cost + 4.5f
+                val cutoff = list[0].cost + 3.8f
                 var keep = 0
-                val maxKeep = min(list.size, 48)
+                val maxKeep = min(list.size, 32)
                 while (keep < maxKeep && list[keep].cost <= cutoff) keep++
                 if (keep < list.size) list.subList(keep, list.size).clear()
             }
@@ -421,7 +421,7 @@ object PinyinSyllableGlideDecoder {
         val beamWidth = if (preview) PREVIEW_BEAM_WIDTH else DEFAULT_BEAM_WIDTH
         val beams = Array(numSamples) { ArrayList<BeamState>() }
         val bestCostAt = FloatArray(numSamples) { Float.POSITIVE_INFINITY }
-        val beamMargin = 5.5f
+        val beamMargin = 4.5f
 
         // Seed starting syllables near t = 0 (allow slight start jitter up to 3 samples).
         val maxStartT = min(3, numSamples - 1)
@@ -467,6 +467,8 @@ object PinyinSyllableGlideDecoder {
                 for (tNext in t..maxNextT) {
                     val nextEdges = edgesFrom[tNext]
                     if (nextEdges.isEmpty()) continue
+                    val chordPen = if (tNext == t) 0f else chordDevTable[t * numSamples + tNext]
+                    if (chordPen > 6.5f) continue
                     val actual = (tNext - t) * stepArc
                     for (edge in nextEdges) {
                         val sameKey = edge.firstChar == st.lastChar
@@ -484,9 +486,9 @@ object PinyinSyllableGlideDecoder {
                             }
                         } else {
                             val ideal = keyDist[st.lastChar][edge.firstChar]
-                            travelCost(actual, ideal) + chordDevTable[t * numSamples + tNext]
+                            travelCost(actual, ideal) + chordPen
                         }
-                        if (transCost > 10.0f) continue
+                        if (transCost > 8.5f) continue
                         val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY
                         val tEnd = edge.tEnd
                         val bestEnd = bestCostAt[tEnd]
@@ -508,10 +510,10 @@ object PinyinSyllableGlideDecoder {
         val geoBest = ArrayList<Result>(limit * 2)
         val seenSpellings = HashSet<String>(limit * 4)
         val finalPrefixCounts = HashMap<String, Int>(64)
-        val rescorePool = if (rescoreWithLibime && LibimePinyin.available) maxOf(limit * 2, 32) else limit
+        val rescorePool = if (rescoreWithLibime && LibimePinyin.available) minOf(20, maxOf(limit, 16)) else limit
         val bestGeoCost = finished[0].cost
         for (st in finished) {
-            if (geoBest.size >= limit && st.cost > bestGeoCost + 7.5f) break
+            if (geoBest.size >= 8 && st.cost > bestGeoCost + 5.5f) break
             val sp = st.fullSpelling
             if (!seenSpellings.add(sp)) continue
             if (st.sylCount >= 4) {

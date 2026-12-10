@@ -2445,6 +2445,7 @@ open class WMKeyboardService : InputMethodService() {
             field = value
             PinyinComposer.clearGlideStrokes()
             PinyinComposer.clearLockedSyllables()
+            stagedPinyinPicks.clear()
             dropSpacebarCorrection()
             // After the line above, which still composes the word that ends.
             VietnameseConfig.resumedToneStyle = null
@@ -2752,6 +2753,7 @@ open class WMKeyboardService : InputMethodService() {
             // Nor is anything known yet about the text around a new word.
             PinyinComposer.clearGlideStrokes()
             PinyinComposer.clearLockedSyllables()
+            stagedPinyinPicks.clear()
             addressWord = null
             addressFreeWord = null
             cleanStartWord = null
@@ -19675,6 +19677,20 @@ open class WMKeyboardService : InputMethodService() {
             }
             return
         }
+        // Unified Backspace priority in full Pinyin (inside expanded panel & main keyboard):
+        // 1. Cancel the most recently locked syllable;
+        // 2. Undo the most recently staged partial Hanzi pick back to its pinyin syllables;
+        // 3. Otherwise fall through to deleting the last previewed syllable.
+        if (state.composer === PinyinComposer && composing.isNotEmpty()) {
+            if (PinyinComposer.lockedSyllableCount > 0) {
+                pickConversionReading("")
+                return
+            }
+            if (stagedPinyinPicks.isNotEmpty()) {
+                undoLastStagedPinyinPick()
+                return
+            }
+        }
         // A keyboard-owned field deletes from its own caret, never from the app
         // behind the keyboard — including when the caret is already at the
         // start and there is nothing to take.
@@ -25318,7 +25334,14 @@ open class WMKeyboardService : InputMethodService() {
     private fun updateComposingText(ic: InputConnection) {
         // Backspaced away letter by letter: nothing left for the mark to be on.
         if (composing.isEmpty()) takeNoSpaceEnd()
-        val preview = composedPreview(_uiState.value, composing.toString())
+        val staged = if (
+            _uiState.value.composer === PinyinComposer && PinyinComposer.fullPinyin && composing.isNotEmpty()
+        ) {
+            stagedPinyinText()
+        } else {
+            ""
+        }
+        val preview = staged + composedPreview(_uiState.value, composing.toString())
         // A fragment typed into a word the user came back to rewrites itself
         // whole on every keystroke; the field-mode revision mirrors exactly that.
         revision?.takeIf { it.mode == WordRevision.Mode.FIELD }?.let { r ->
@@ -25369,6 +25392,7 @@ open class WMKeyboardService : InputMethodService() {
         _uiState.update {
             it.copy(
                 composingPreview = preview,
+                composingStagedHanzi = staged,
                 composingLockedPrefix = lockedPart,
                 composingUnlockedSuffix = unlockedPart,
                 lockedSyllableCount = lockedCount,
@@ -28355,6 +28379,12 @@ open class WMKeyboardService : InputMethodService() {
         var behind = mixedReadingBefore(ic)
         readingCaret = -1
         val composer = _uiState.value.composer
+        if (composer === PinyinComposer && stagedPinyinPicks.isNotEmpty()) {
+            val staged = stagedPinyinText()
+            stagedPinyinPicks.clear()
+            ic.commitText(mixedLead(behind, staged) + staged, 1)
+            behind = behind?.let { "$it$staged" }
+        }
         var guard = 0
         var converted = false
         // The whole reading went in as letters: nothing in it converted.
@@ -28701,6 +28731,7 @@ open class WMKeyboardService : InputMethodService() {
             it.copy(
                 octopus = board,
                 composingPreview = "",
+                composingStagedHanzi = "",
                 composingLockedPrefix = "",
                 composingUnlockedSuffix = "",
                 lockedSyllableCount = 0,
@@ -28755,7 +28786,34 @@ open class WMKeyboardService : InputMethodService() {
         // the chosen candidate can change the ordering.
         val rest = if (composer === PinyinComposer) PinyinComposer.remainderForChoice(buf, index, consumed, chosen) else null
         learnConversionPick(composer, buf, if (piece == null) index else -1)
-        ic.commitText(mixedLead(behind, written) + written, 1)
+        val remainingText = rest ?: buf.substring(consumed)
+        if (composer === PinyinComposer && PinyinComposer.fullPinyin && remainingText.isNotEmpty() && (index >= 0 || piece != null)) {
+            // Stage partial Hanzi selection inside the composing preview instead of committing
+            // immediately, so the preview turns the picked syllable(s) into Hanzi and Backspace
+            // can undo the pick back to its pinyin syllables.
+            stagedPinyinPicks.addLast(
+                StagedHanziPick(
+                    text = written,
+                    prevBuffer = buf,
+                    prevSession = PinyinComposer.snapshotSession(),
+                    prevCjkContext = CjkContext.before,
+                ),
+            )
+            hiddenReadingCaret = -1
+            advanceConversionReading(composer, buf, index, consumed, rest)
+            CjkContext.committed(written)
+            consumeShift()
+            updateComposingText(ic)
+            refreshSuggestions()
+            return
+        }
+        val stagedPrefix = if (composer === PinyinComposer && stagedPinyinPicks.isNotEmpty()) {
+            stagedPinyinText().also { stagedPinyinPicks.clear() }
+        } else {
+            ""
+        }
+        val fullWritten = stagedPrefix + written
+        ic.commitText(mixedLead(behind, fullWritten) + fullWritten, 1)
         // The rest of a reading kept on the strip now sits after the pick: read
         // again by the [updateComposingText] below (#973).
         hiddenReadingCaret = -1
@@ -28764,7 +28822,7 @@ open class WMKeyboardService : InputMethodService() {
         if (index >= 0 || piece != null) CjkContext.committed(written) else CjkContext.before = ""
         // A single character of a word (以词定字) does not spell the reading
         // it consumed, so backspace has nothing to re-pick it from.
-        if (index >= 0 && piece == null) rememberConversion(written, buf.substring(0, consumed))
+        if (index >= 0 && piece == null) rememberConversion(fullWritten, buf.substring(0, consumed))
         consumeShift()
         if (composing.isEmpty()) {
             val (nextWords, nextEmojis) = nextWordStrip()
@@ -28774,6 +28832,10 @@ open class WMKeyboardService : InputMethodService() {
                 it.copy(
                     octopus = board,
                     composingPreview = "",
+                    composingStagedHanzi = "",
+                    composingLockedPrefix = "",
+                    composingUnlockedSuffix = "",
+                    lockedSyllableCount = 0,
                     suggestions = predicted.ifEmpty { nextWords },
                     conversionReadings = emptyList(),
                     emojiSuggestions = nextEmojis,
@@ -28937,6 +28999,33 @@ open class WMKeyboardService : InputMethodService() {
      * committed. Ignored when the buffer has moved on since the column was drawn
      * and [reading] no longer fits it.
      */
+    private data class StagedHanziPick(
+        val text: String,
+        val prevBuffer: String,
+        val prevSession: PinyinComposer.SessionSnapshot,
+        val prevCjkContext: String,
+    )
+
+    private val stagedPinyinPicks = ArrayDeque<StagedHanziPick>()
+
+    private fun stagedPinyinText(): String =
+        if (stagedPinyinPicks.isEmpty()) "" else stagedPinyinPicks.joinToString("") { it.text }
+
+    private fun undoLastStagedPinyinPick() {
+        val ic = currentInputConnection ?: return
+        val last = stagedPinyinPicks.removeLastOrNull() ?: return
+        composing.replace(0, composing.length, last.prevBuffer)
+        PinyinComposer.restoreSession(last.prevSession)
+        CjkContext.before = last.prevCjkContext
+        composingTouch.clear()
+        composingKeys.clear()
+        composingHints.clear()
+        ambiguousReading = null
+        phoneticKeyed = null
+        updateComposingText(ic)
+        refreshSuggestions()
+    }
+
     private fun pickConversionReading(reading: String) {
         val state = _uiState.value
         val target = state.captureTarget()
@@ -34951,6 +35040,7 @@ open class WMKeyboardService : InputMethodService() {
                     expandedCandidates = extras.into(expanded),
                     expandedCandidateReadings = extras.readingsInto(gridReadings),
                     expandedCandidateGroups = gridGroups,
+                    composingStagedHanzi = if (composer === PinyinComposer && PinyinComposer.fullPinyin) stagedPinyinText() else "",
                     composingLockedPrefix = previewParts.first,
                     composingUnlockedSuffix = previewParts.second,
                     lockedSyllableCount = lockedNow,

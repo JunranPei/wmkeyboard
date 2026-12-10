@@ -134,4 +134,15 @@ class PinyinSyllableGlideDecoderTest {
             assertTrue("Expected corner-cut $spelling in top 64 (pure geometry, no LM), got ${top64.take(12)}", spelling in top64)
         }
     }
+
+    @Test
+    fun fullPinyinBackspaceRemovesLastSyllable() {
+        CjkConfig.doublePinyin = DoublePinyinScheme.OFF
+        assertEquals("nijuede", PinyinComposer.backspaceBuffer("nijuedene"))
+        assertEquals("nijue", PinyinComposer.backspaceBuffer("nijuede"))
+        assertEquals("ni", PinyinComposer.backspaceBuffer("nijue"))
+        assertEquals("", PinyinComposer.backspaceBuffer("ni"))
+        assertEquals("nijue", PinyinComposer.backspaceBuffer("nijued"))
+        assertEquals("ni", PinyinComposer.backspaceBuffer("ni'jue"))
+    }
 }

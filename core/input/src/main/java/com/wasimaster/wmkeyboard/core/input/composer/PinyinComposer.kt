@@ -209,13 +209,35 @@ object PinyinComposer : Composer {
         val out = ArrayList<String>()
         val valid = PinyinSyllables.valid
         for (part in parts) {
-            val segs = PinyinSyllables.segment(part, valid)
-            var covered = 0
-            for (seg in segs) {
-                out.add(seg.syllable)
-                covered += seg.inputLen
+            val n = part.length
+            val bestScore = IntArray(n + 1) { Int.MAX_VALUE }
+            val prevIdx = IntArray(n + 1) { -1 }
+            bestScore[0] = 0
+            for (i in 0 until n) {
+                val cur = bestScore[i]
+                if (cur == Int.MAX_VALUE) continue
+                for (len in 1..minOf(6, n - i)) {
+                    val syl = part.substring(i, i + len)
+                    if (syl !in valid) continue
+                    val bareVowelPenalty = if (syl[0] in "aeo") 1 else 0
+                    val cand = cur + 100 + bareVowelPenalty
+                    if (cand < bestScore[i + len]) {
+                        bestScore[i + len] = cand
+                        prevIdx[i + len] = i
+                    }
+                }
             }
-            if (covered < part.length) out.add(part.substring(covered))
+            var end = n
+            while (end > 0 && bestScore[end] == Int.MAX_VALUE) end--
+            val segs = ArrayList<String>()
+            var pos = end
+            while (pos > 0 && prevIdx[pos] >= 0) {
+                segs.add(part.substring(prevIdx[pos], pos))
+                pos = prevIdx[pos]
+            }
+            segs.reverse()
+            out.addAll(segs)
+            if (end < n) out.add(part.substring(end))
         }
         return if (out.isEmpty()) text else out.joinToString("'")
     }
@@ -231,28 +253,94 @@ object PinyinComposer : Composer {
     }
 
     override fun backspaceBuffer(buffer: String): String =
-        if (takesSyllables(buffer)) backspaceReading(buffer, buffer.length).first else super.backspaceBuffer(buffer)
+        if (takesSyllables(buffer) || takesFullPinyinSyllables(buffer)) {
+            backspaceReading(buffer, buffer.length).first
+        } else {
+            super.backspaceBuffer(buffer)
+        }
 
     /**
-     * With the setting on, a press takes the Double Pinyin syllable before
-     * [caret]. A stroke filter is typed a stroke at a time, so past its mark a
-     * press takes one character as ever, and it goes with the last syllable
-     * it could narrow.
+     * With Double Pinyin syllable backspace on, a press takes the Double Pinyin
+     * syllable before [caret]. In full Pinyin at the end of the reading (when no
+     * locked syllables remain, handled by the service), a press removes the last
+     * previewed syllable instead of a single letter. A stroke filter is typed a
+     * stroke at a time, so past its mark a press takes one character as ever.
      */
     override fun backspaceReading(buffer: String, caret: Int): Pair<String, Int> {
         val mark = buffer.indexOf(STROKE_MARK)
         val reading = if (mark < 0) buffer.length else mark
-        if (caret > reading || !takesSyllables(buffer)) {
+        if (caret > reading) {
             return buffer.removeRange(maxOf(caret - 1, 0), caret) to maxOf(caret - 1, 0)
         }
-        val (left, at) = DoublePinyin.backspaceSyllable(buffer.substring(0, reading), caret)
-        return (if (left.isEmpty()) "" else left + buffer.substring(reading)) to at
+        if (takesSyllables(buffer)) {
+            val (left, at) = DoublePinyin.backspaceSyllable(buffer.substring(0, reading), caret)
+            return (if (left.isEmpty()) "" else left + buffer.substring(reading)) to at
+        }
+        if (takesFullPinyinSyllables(buffer) && caret == reading && reading > 0) {
+            val left = backspaceFullPinyinSyllable(buffer.substring(0, reading))
+            return (if (left.isEmpty()) "" else left + buffer.substring(reading)) to left.length
+        }
+        return buffer.removeRange(maxOf(caret - 1, 0), caret) to maxOf(caret - 1, 0)
     }
 
     /** Whether [buffer] is Double Pinyin with [CjkConfig.doublePinyinBackspace] on: not a `v` number. */
     private fun takesSyllables(buffer: String): Boolean =
         CjkConfig.doublePinyinBackspace && doublePinyinTable() != null &&
             !(CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(buffer))
+
+    /** Whether [buffer] is full Pinyin (not a `v` number) eligible for last-syllable backspace. */
+    private fun takesFullPinyinSyllables(buffer: String): Boolean =
+        fullPinyin && !(CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(buffer))
+
+    /** Drops the last syllable (or trailing unfinished fragment) from a full Pinyin reading. */
+    private fun backspaceFullPinyinSyllable(raw: String): String {
+        val trimmed = raw.trimEnd('\'')
+        if (trimmed.isEmpty()) return ""
+        val sep = trimmed.lastIndexOf('\'')
+        val prefix = if (sep >= 0) trimmed.substring(0, sep + 1) else ""
+        val tail = if (sep >= 0) trimmed.substring(sep + 1) else trimmed
+        val lowerTail = tail.lowercase()
+        val valid = PinyinSyllables.valid
+        // Prefer the top decoded candidate's syllable boundary when available (e.g. nijuedene -> ne).
+        val topReading = if (libimeDecoding && LibimePinyin.available) {
+            ranked(trimmed.lowercase(), expanded = false).firstOrNull { !it.special }?.reading.orEmpty()
+        } else ""
+        if (topReading.isNotEmpty()) {
+            val segTail = segmentForPreview(topReading)
+            val lastSyl = segTail.substringAfterLast('\'')
+            if (lastSyl.isNotEmpty() && lowerTail.endsWith(lastSyl)) {
+                return (prefix + tail.substring(0, tail.length - lastSyl.length)).trimEnd('\'')
+            }
+        }
+        // Fallback: DP segmentation minimizing (syllableCount, bareVowelSyllables) so e.g.
+        // nijuedene splits as ni+jue+de+ne rather than greedy ni+jue+den+e.
+        val n = lowerTail.length
+        val bestScore = IntArray(n + 1) { Int.MAX_VALUE }
+        val prevIdx = IntArray(n + 1) { -1 }
+        bestScore[0] = 0
+        for (i in 0 until n) {
+            val cur = bestScore[i]
+            if (cur == Int.MAX_VALUE) continue
+            for (len in 1..minOf(6, n - i)) {
+                val syl = lowerTail.substring(i, i + len)
+                if (syl !in valid) continue
+                val bareVowelPenalty = if (syl[0] in "aeo") 1 else 0
+                val cand = cur + 100 + bareVowelPenalty
+                if (cand < bestScore[i + len]) {
+                    bestScore[i + len] = cand
+                    prevIdx[i + len] = i
+                }
+            }
+        }
+        var end = n
+        while (end > 0 && bestScore[end] == Int.MAX_VALUE) end--
+        val newTail = when {
+            end < n -> tail.substring(0, end)
+            end > 0 && prevIdx[end] >= 0 -> tail.substring(0, prevIdx[end])
+            else -> tail.dropLast(1)
+        }
+        return (prefix + newTail).trimEnd('\'')
+    }
 
     /** The stroke digits a filter's letters spell; anything else is dropped. */
     private fun strokeDigits(letters: String): String =
@@ -315,7 +403,9 @@ object PinyinComposer : Composer {
         syncLockedState(lower)
         if (lockedPrefixEnd >= lower.length) return emptyList()
         if (lockedCount == 0) {
-            return candidateInitialGroups(lower, LOOKUP_LIMIT)
+            // Use the quick strip limit so collapsed strip refreshes reuse the cached quick
+            // decode instead of triggering a full expanded decode + single-char supplementation.
+            return candidateInitialGroups(lower, GLIDE_STRIP_LIMIT)
         }
         val tail = lower.substring(lockedPrefixEnd).trimStart('\'')
         if (tail.isEmpty()) return emptyList()
@@ -325,7 +415,7 @@ object PinyinComposer : Composer {
         } else emptyList()
         val shiftedTaps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == lower }?.penalties
             ?.filterKeys { it >= offset }?.mapKeys { (k, _) -> k - offset }.orEmpty()
-        val tailRanked = rank(tail, PinyinLearning.contextWord(), shiftedStrokes, shiftedTaps, LOOKUP_LIMIT, 0, emptyList())
+        val tailRanked = rank(tail, PinyinLearning.contextWord(), shiftedStrokes, shiftedTaps, GLIDE_STRIP_LIMIT, 0, emptyList())
         if (tailRanked.isEmpty()) return emptyList()
         val singleCharacters = HashMap<String, Set<String>>()
         class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
@@ -820,6 +910,11 @@ object PinyinComposer : Composer {
                 }
             } else null
             libimeRepairs = built?.let { it.spellingRepairs + it.boundaryRepairs }.orEmpty()
+            val libime = if (libimeDecoding && CjkConfig.jianpin) {
+                LibimePinyin.decode(buffer, context, liveStrokes, libimeRepairs, limit, lockedEnd, lockedSyllables)
+            } else null
+            // When LibIME already produced candidates, skip redundant legacy Lattice.decode.
+            if (!libime.isNullOrEmpty()) return libime
             val standard = if (!enhancedDecoding) PinyinGraph.build(buffer, valid, jianpin(), ::arcsFor) else null
             val literal = (built?.graph ?: standard?.graph)?.takeIf { (built?.units ?: standard!!.units) <= MAX_LATTICE_UNITS }
                 ?: if (built == null && strokes.isNotEmpty() && buffer.length <= MAX_LATTICE_UNITS * 6) {
@@ -840,7 +935,7 @@ object PinyinComposer : Composer {
                 0
             }
         }
-        val libime = if (libimeDecoding && CjkConfig.jianpin) {
+        val libime = if (libimeDecoding && CjkConfig.jianpin && doublePinyinTable() != null) {
             LibimePinyin.decode(buffer, context, strokes, libimeRepairs, limit, lockedEnd, lockedSyllables)
         } else null
         if (graph == null) return libime
@@ -1225,6 +1320,24 @@ object PinyinComposer : Composer {
         cache.clear()
         expandedCache.clear()
         return snap.buffer
+    }
+
+    /** Snapshot of lock cursor and glide strokes for undoing a staged partial Hanzi pick. */
+    data class SessionSnapshot(
+        val lockedCount: Int,
+        val lockedPrefixEnd: Int,
+        val strokes: List<PinyinGlide.Stroke>,
+    )
+
+    fun snapshotSession(): SessionSnapshot = SessionSnapshot(lockedCount, lockedPrefixEnd, glideStrokes)
+
+    fun restoreSession(snapshot: SessionSnapshot) {
+        lockedCount = snapshot.lockedCount
+        lockedPrefixEnd = snapshot.lockedPrefixEnd
+        glideStrokes = snapshot.strokes
+        lockHistory.clear()
+        cache.clear()
+        expandedCache.clear()
     }
 
     private data class TapEvidence(val buffer: String, val penalties: Map<Int, Map<Char, Double>>, val version: Long)

@@ -4168,6 +4168,8 @@ data class KeyboardUiState(
     val expandedCandidateReadings: List<String?> = emptyList(),
     /** Leading Pinyin syllable groups ordered by decoding probability descending. */
     val expandedCandidateGroups: List<String> = emptyList(),
+    /** Staged partial Hanzi prefix already chosen in the current composing session. */
+    val composingStagedHanzi: String = "",
     /** Locked Pinyin syllable prefix shown highlighted in the composing preview bar. */
     val composingLockedPrefix: String = "",
     /** Remaining unlocked Pinyin syllables shown in the composing preview bar. */

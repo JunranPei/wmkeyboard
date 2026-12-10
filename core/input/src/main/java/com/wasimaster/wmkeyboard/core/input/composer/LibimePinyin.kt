@@ -69,7 +69,7 @@ object LibimePinyin {
                     expanded.add(replace(path, stroke, alternate))
                 }
             }
-            paths = expanded.distinctBy { it.text }.sortedByDescending { it.penalty }.take(16)
+            paths = expanded.distinctBy { it.text }.sortedByDescending { it.penalty }.take(8)
         }
         // Repairs compete independently with literal input and trajectory alternatives,
         // never mutating already-locked syllables before lockedPrefixEnd.
@@ -139,7 +139,10 @@ object LibimePinyin {
             val entries = ArrayList<Entry>()
             val trimmed = buffer.trim('\'')
             val singleValidTap = strokes.isEmpty() && '\'' !in trimmed && trimmed in PinyinSyllables.valid
-            val flags = fuzzyFlags(allowTypoCorrection = !singleValidTap)
+            // Glide strokes already carry geometric neighbor alternatives from PinyinSyllableGlideDecoder;
+            // running LibIME's per-letter keyboard-adjacency Correction/AdvancedTypo on each glide path
+            // is redundant and multiplies decode latency by 5-10x.
+            val flags = fuzzyFlags(allowTypoCorrection = !singleValidTap && strokes.isEmpty())
             val paths = spellings(buffer, strokes, repairs, lockedPrefixEnd)
             for ((pathRank, path) in paths.withIndex()) {
                 val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), flags)
