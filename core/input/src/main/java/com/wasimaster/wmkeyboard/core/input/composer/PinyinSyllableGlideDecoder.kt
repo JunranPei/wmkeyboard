@@ -471,8 +471,9 @@ object PinyinSyllableGlideDecoder {
                     if (chordPen > 6.5f) continue
                     val actual = (tNext - t) * stepArc
                     for (edge in nextEdges) {
-                        val sameKey = edge.firstChar == st.lastChar
-                        val adjKey = !sameKey && keyDist[st.lastChar][edge.firstChar] <= 1.25f
+                        val isVowelStart = edge.firstChar == ('a' - 'a') || edge.firstChar == ('e' - 'a') || edge.firstChar == ('o' - 'a')
+                        val sameKey = !isVowelStart && edge.firstChar == st.lastChar
+                        val adjKey = !isVowelStart && !sameKey && keyDist[st.lastChar][edge.firstChar] <= 1.25f
                         if (tNext == t && !sameKey && !adjKey) continue
                         val transCost = if (tNext == t) {
                             if (sameKey) {

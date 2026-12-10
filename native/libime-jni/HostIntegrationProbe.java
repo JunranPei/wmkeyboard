@@ -225,7 +225,7 @@ public class HostIntegrationProbe {
             System.out.printf(Locale.ROOT, "glide:%s\t%s\t%.2f ms%n", targetPinyin, cands.get(0), ms);
         }
         // Verify single-syllable swipes are not overridden by higher-frequency neighbors or 2-syllable splits.
-        for (String singleSyl : new String[] {"se", "te", "fa", "ga", "ha", "gu", "hu", "zhi", "pa", "qiao", "chuang", "zhuang"}) {
+        for (String singleSyl : new String[] {"se", "te", "fa", "ga", "ha", "gu", "hu", "zhi", "pa", "qiao", "chuang", "zhuang", "hen", "han", "men", "hao", "hai"}) {
             int len = singleSyl.length();
             int segSteps = 8;
             float[] xs = new float[(len - 1) * segSteps + 1];
@@ -270,6 +270,19 @@ public class HostIntegrationProbe {
             var niAfter = PinyinComposer.INSTANCE.candidates("nihao", 10);
             check(!niAfter.isEmpty() && "拟好".equals(niAfter.get(0)),
                 "Learned choice 拟好 should immediately rank #1 after cache invalidation: " + niAfter);
+            // Verify single-initial typing ("d") connects to user memory stored under full syllables ("dui").
+            CjkLearning.INSTANCE.learn(PinyinLearning.NAMESPACE, "dui", "对");
+            var dLearned = PinyinComposer.INSTANCE.candidates("d", 10);
+            check(!dLearned.isEmpty() && "对".equals(dLearned.get(0)),
+                "Single-initial d should rank learned 对 #1: " + dLearned);
+            // Verify a 1-syllable learned word ("你" for "ni") does NOT outrank full-sentence "你觉得呢"
+            // or truncate the composing preview of "nijuedene".
+            CjkLearning.INSTANCE.learn(PinyinLearning.NAMESPACE, "ni", "你");
+            var fullSent = PinyinComposer.INSTANCE.candidates("nijuedene", 10);
+            check(!fullSent.isEmpty() && "你觉得呢".equals(fullSent.get(0)),
+                "Full sentence should still outrank 1-syllable learned prefix: " + fullSent);
+            check("ni'jue'de'ne".equals(PinyinComposer.INSTANCE.previewParts("nijuedene").getSecond()),
+                "Preview for nijuedene must keep all 4 syllables, got " + PinyinComposer.INSTANCE.previewParts("nijuedene"));
         } finally {
             CjkLearning.INSTANCE.setStore(prevStore);
         }

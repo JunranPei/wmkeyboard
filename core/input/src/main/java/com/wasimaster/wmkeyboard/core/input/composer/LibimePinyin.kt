@@ -139,13 +139,27 @@ object LibimePinyin {
             val entries = ArrayList<Entry>()
             val trimmed = buffer.trim('\'')
             val singleValidTap = strokes.isEmpty() && '\'' !in trimmed && trimmed in PinyinSyllables.valid
-            // Glide strokes already carry geometric neighbor alternatives from PinyinSyllableGlideDecoder;
-            // running LibIME's per-letter keyboard-adjacency Correction/AdvancedTypo on each glide path
-            // is redundant and multiplies decode latency by 5-10x.
-            val flags = fuzzyFlags(allowTypoCorrection = !singleValidTap && strokes.isEmpty())
+            val allValidTap = strokes.isEmpty() && PinyinComposer.isAllValidSyllables(trimmed)
+            val literalFlags = fuzzyFlags(allowTypoCorrection = false)
+            val typoFlags = fuzzyFlags(allowTypoCorrection = true)
             val paths = spellings(buffer, strokes, repairs, lockedPrefixEnd)
             for ((pathRank, path) in paths.withIndex()) {
-                val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), flags)
+                val useFlags = when {
+                    strokes.isNotEmpty() || singleValidTap -> literalFlags
+                    !allValidTap || pathRank > 0 -> typoFlags
+                    else -> {
+                        // On 2+ valid tapped syllables, decode literally first; only enable
+                        // keyboard-adjacency Correction/AdvancedTypo if the literal reading
+                        // has no natural phrase (e.g. xunluan -> 寻乱, lianqibazao -> 连起八早).
+                        val probe = LibimeNative.decode(handle, path.text, words, 1, literalFlags)
+                        val sylCount = PinyinSyllables.segment(trimmed, PinyinSyllables.valid).size.coerceAtLeast(2)
+                        val literalFullOk = probe.size >= 4 &&
+                            probe[1].toInt().coerceIn(0, path.text.length) == path.text.length &&
+                            probe[3].toDouble() >= -4.8 * sylCount
+                        if (literalFullOk) literalFlags else typoFlags
+                    }
+                }
+                val fields = LibimeNative.decode(handle, path.text, words, limit.coerceIn(1, 128), useFlags)
                 for (index in fields.indices step 4) {
                     val end = fields[index + 1].toInt().coerceIn(0, path.text.length)
                     val consumed = path.offsets[end]

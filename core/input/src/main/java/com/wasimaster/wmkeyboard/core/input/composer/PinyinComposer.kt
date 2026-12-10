@@ -188,11 +188,16 @@ object PinyinComposer : Composer {
         val lockedText = locked.joinToString("'")
         val tail = raw.substring(lockedPrefixEnd).trimStart('\'')
         if (tail.isEmpty()) return lockedText to ""
-        // Prefer the top-1 decoded candidate's reading for glide strokes or same-length typo
-        // repairs (e.g. liqnbijiaoda -> lian'bi'jiao'da), but never auto-expand an unfinished
-        // tapped initial/syllable (e.g. "d" stays "d", "zh" stays "zh") while the user may still type.
+        // Prefer the top-1 decoded candidate's reading ONLY when it covers the entire buffer
+        // (so a 1-syllable prefix candidate never hides the remaining syllables in the preview),
+        // and never auto-expand an unfinished tapped initial/syllable (e.g. "d" stays "d").
         val hasGlide = enhancedDecoding && glideStrokes.any { it.matches(raw) }
-        val topReading = ranked(raw, expanded = false).firstOrNull { !it.special }?.reading.orEmpty()
+        val topCand = ranked(raw, expanded = false).firstOrNull { !it.special }
+        val topReading = if (topCand != null && topCand.consumed >= raw.length && topCand.remainder.isNullOrEmpty()) {
+            topCand.reading
+        } else {
+            ""
+        }
         val lockedJoined = locked.joinToString("")
         val rawTailReading = if (lockedJoined.isNotEmpty() && topReading.startsWith(lockedJoined)) {
             topReading.substring(lockedJoined.length)
@@ -934,11 +939,19 @@ object PinyinComposer : Composer {
                 LibimePinyin.decode(buffer, context, liveStrokes, libimeRepairs, limit, lockedEnd, lockedSyllables)
             } else null
             // When LibIME already produced candidates, merge user-learned phrases and personal
-            // words in O(1) lookup (skipping redundant legacy Lattice.decode) so autonomous
-            // learning and user memory remain fully active alongside LibIME.
+            // words in O(1) lookup, strictly preserving longer-consumed tiers first so a
+            // 1-syllable learned word never jumps ahead of a full-buffer multi-syllable phrase.
             if (!libime.isNullOrEmpty()) {
                 val learned = learnedCandidatesFor(buffer, lockedSyllables)
-                return if (learned.isEmpty()) libime else (learned + libime).distinctBy { it.text }.take(limit)
+                if (learned.isEmpty()) return libime
+                val merged = ArrayList<Lattice.Cand>(learned.size + libime.size)
+                val seen = HashSet<String>(learned.size + libime.size)
+                val tiers = (learned.map { it.consumed } + libime.map { it.consumed }).distinct().sortedDescending()
+                for (tier in tiers) {
+                    for (c in learned) if (c.consumed == tier && seen.add(c.text)) merged.add(c)
+                    for (c in libime) if (c.consumed == tier && seen.add(c.text)) merged.add(c)
+                }
+                return merged.take(limit)
             }
             val standard = if (!enhancedDecoding) PinyinGraph.build(buffer, valid, jianpin(), ::arcsFor) else null
             val literal = (built?.graph ?: standard?.graph)?.takeIf { (built?.units ?: standard!!.units) <= MAX_LATTICE_UNITS }
@@ -988,11 +1001,33 @@ object PinyinComposer : Composer {
         return if (libime.isNullOrEmpty()) legacy else (libime + legacy).distinctBy { it.text }
     }
 
+    /** True when every `'`-delimited chunk of [buffer] segments completely into valid Pinyin syllables. */
+    internal fun isAllValidSyllables(buffer: String): Boolean {
+        val trimmed = buffer.lowercase().trim('\'')
+        if (trimmed.isEmpty()) return false
+        val valid = PinyinSyllables.valid
+        if (valid.isEmpty()) return false
+        for (part in trimmed.split('\'')) {
+            if (part.isEmpty()) return false
+            val n = part.length
+            val reachable = BooleanArray(n + 1)
+            reachable[0] = true
+            for (i in 0 until n) {
+                if (!reachable[i]) continue
+                for (len in 1..minOf(6, n - i)) {
+                    if (part.substring(i, i + len) in valid) reachable[i + len] = true
+                }
+            }
+            if (!reachable[n]) return false
+        }
+        return true
+    }
+
     /**
      * Fast O(1) lookup of user-learned phrases ([CjkLearning]) and personal dictionary words
-     * ([PinyinPersonalWords]) covering the full [buffer] or its leading syllable prefixes,
-     * so LibIME mode preserves full autonomous learning and user memory without running
-     * legacy [Lattice.decode].
+     * ([PinyinPersonalWords]) covering the full [buffer], its leading syllable prefixes, or
+     * bare-initial Jianpin expansions (e.g. `d` -> `de`/`dui`/`deng`), so LibIME mode preserves
+     * full autonomous learning and user memory without running legacy [Lattice.decode].
      */
     private fun learnedCandidatesFor(buffer: String, lockedSyllables: List<String>): List<Lattice.Cand> {
         val store = CjkLearning.store
@@ -1002,9 +1037,33 @@ object PinyinComposer : Composer {
         if (!hasLearned && personal.isEmpty()) return emptyList()
         val out = ArrayList<Lattice.Cand>()
         val seen = HashSet<String>()
+        val cleanFull = buffer.replace("'", "")
+        // Bare initial (e.g. "d", "zh"): expand via Jianpin so single-initial typing connects to memory.
+        val jianpinExpansions = jianpin()?.expansions?.get(cleanFull)
+        if (jianpinExpansions != null && cleanFull !in PinyinSyllables.valid) {
+            val hits = ArrayList<Triple<String, String, Int>>()
+            for (syl in jianpinExpansions) {
+                if (!matchesLocked(syl, lockedSyllables)) continue
+                if (hasLearned) {
+                    for ((word, count) in store.wordsFor(NAMESPACE, syl)) {
+                        hits.add(Triple(word, syl, count))
+                    }
+                }
+                personal[syl]?.forEach { (word, count) ->
+                    hits.add(Triple(word, syl, count))
+                }
+            }
+            hits.sortByDescending { it.third }
+            for ((word, syl, count) in hits) {
+                if (seen.add(word)) {
+                    out.add(Lattice.Cand(word, buffer.length, count.toDouble(), syl))
+                    if (out.size >= 24) break
+                }
+            }
+            return out
+        }
         // Build (consumedInBuffer, cleanReading) pairs from longest (full buffer) down to first syllable.
         val spans = ArrayList<Pair<Int, String>>()
-        val cleanFull = buffer.replace("'", "")
         if (cleanFull.isNotEmpty()) spans.add(buffer.length to cleanFull)
         val segs = segmentFullPinyinDp(cleanFull, PinyinSyllables.valid)
         if (segs.size > 1) {

@@ -295,7 +295,8 @@ internal object EnhancedPinyinGraph {
                             evidence.orEmpty().filterValues { it >= -3.0 }.keys
                         for (c in nearby) {
                             val rawPenalty = evidence?.get(c)
-                            if ((window.length < MIN_TYPO || tapOnlyOnValid) && (rawPenalty ?: -9.0) < -1.5) continue
+                            if (tapOnlyOnValid && (rawPenalty ?: -9.0) < -0.7) continue
+                            if (window.length < MIN_TYPO && (rawPenalty ?: -9.0) < -1.5) continue
                             val penalty = if (exact && rawPenalty != null) minOf(rawPenalty - 1.0, -1.8) else rawPenalty
                             offer(window.substring(0, p) + c + window.substring(p + 1), Kind.TYPO, penalty)
                         }
