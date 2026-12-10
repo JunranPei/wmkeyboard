@@ -203,41 +203,66 @@ object PinyinComposer : Composer {
         return lockedText to segmentedTail
     }
 
+    /**
+     * Segments a contiguous lowercase Pinyin chunk into valid syllables, preferring
+     * fewer syllables and consonant-initial splits (e.g. `de'ne` over `den'e`).
+     * Unmatched initials/typos (e.g. `w`, `q`, `sh`) step forward individually rather
+     * than leaving the entire remainder unsegmented.
+     */
+    private fun segmentFullPinyinDp(part: String, valid: Set<String>): List<String> {
+        val n = part.length
+        if (n == 0) return emptyList()
+        val bestScore = IntArray(n + 1) { Int.MAX_VALUE }
+        val prevIdx = IntArray(n + 1) { -1 }
+        bestScore[0] = 0
+        for (i in 0 until n) {
+            val cur = bestScore[i]
+            if (cur == Int.MAX_VALUE) continue
+            for (len in 1..minOf(6, n - i)) {
+                val syl = part.substring(i, i + len)
+                if (syl !in valid) continue
+                val bareVowelPenalty = if (syl[0] in "aeo") 1 else 0
+                val cand = cur + 100 + bareVowelPenalty
+                if (cand < bestScore[i + len]) {
+                    bestScore[i + len] = cand
+                    prevIdx[i + len] = i
+                }
+            }
+            // Allow digraph initial (`zh`/`ch`/`sh`) or single-letter fallback so mid-buffer
+            // initials/typos (e.g. `nihaoshge`, `wbxh`, `liqnbijiaoda`) never collapse the tail.
+            if (i + 2 <= n) {
+                val di = part.substring(i, i + 2)
+                if (di == "zh" || di == "ch" || di == "sh") {
+                    val cand = cur + 15_000
+                    if (cand < bestScore[i + 2]) {
+                        bestScore[i + 2] = cand
+                        prevIdx[i + 2] = i
+                    }
+                }
+            }
+            val singleCand = cur + 10_000
+            if (singleCand < bestScore[i + 1]) {
+                bestScore[i + 1] = singleCand
+                prevIdx[i + 1] = i
+            }
+        }
+        val segs = ArrayList<String>()
+        var pos = n
+        while (pos > 0 && prevIdx[pos] >= 0) {
+            segs.add(part.substring(prevIdx[pos], pos))
+            pos = prevIdx[pos]
+        }
+        segs.reverse()
+        return segs
+    }
+
     private fun segmentForPreview(text: String): String {
         if (text.isEmpty()) return ""
         val parts = text.split('\'').filter { it.isNotEmpty() }
         val out = ArrayList<String>()
         val valid = PinyinSyllables.valid
         for (part in parts) {
-            val n = part.length
-            val bestScore = IntArray(n + 1) { Int.MAX_VALUE }
-            val prevIdx = IntArray(n + 1) { -1 }
-            bestScore[0] = 0
-            for (i in 0 until n) {
-                val cur = bestScore[i]
-                if (cur == Int.MAX_VALUE) continue
-                for (len in 1..minOf(6, n - i)) {
-                    val syl = part.substring(i, i + len)
-                    if (syl !in valid) continue
-                    val bareVowelPenalty = if (syl[0] in "aeo") 1 else 0
-                    val cand = cur + 100 + bareVowelPenalty
-                    if (cand < bestScore[i + len]) {
-                        bestScore[i + len] = cand
-                        prevIdx[i + len] = i
-                    }
-                }
-            }
-            var end = n
-            while (end > 0 && bestScore[end] == Int.MAX_VALUE) end--
-            val segs = ArrayList<String>()
-            var pos = end
-            while (pos > 0 && prevIdx[pos] >= 0) {
-                segs.add(part.substring(prevIdx[pos], pos))
-                pos = prevIdx[pos]
-            }
-            segs.reverse()
-            out.addAll(segs)
-            if (end < n) out.add(part.substring(end))
+            out.addAll(segmentFullPinyinDp(part, valid))
         }
         return if (out.isEmpty()) text else out.joinToString("'")
     }
@@ -301,45 +326,22 @@ object PinyinComposer : Composer {
         val tail = if (sep >= 0) trimmed.substring(sep + 1) else trimmed
         val lowerTail = tail.lowercase()
         val valid = PinyinSyllables.valid
-        // Prefer the top decoded candidate's syllable boundary when available (e.g. nijuedene -> ne).
+        // Prefer the top decoded candidate's final valid syllable boundary when available.
         val topReading = if (libimeDecoding && LibimePinyin.available) {
             ranked(trimmed.lowercase(), expanded = false).firstOrNull { !it.special }?.reading.orEmpty()
         } else ""
         if (topReading.isNotEmpty()) {
             val segTail = segmentForPreview(topReading)
             val lastSyl = segTail.substringAfterLast('\'')
-            if (lastSyl.isNotEmpty() && lowerTail.endsWith(lastSyl)) {
+            if (lastSyl.isNotEmpty() && lastSyl in valid && lowerTail.endsWith(lastSyl)) {
                 return (prefix + tail.substring(0, tail.length - lastSyl.length)).trimEnd('\'')
             }
         }
-        // Fallback: DP segmentation minimizing (syllableCount, bareVowelSyllables) so e.g.
-        // nijuedene splits as ni+jue+de+ne rather than greedy ni+jue+den+e.
-        val n = lowerTail.length
-        val bestScore = IntArray(n + 1) { Int.MAX_VALUE }
-        val prevIdx = IntArray(n + 1) { -1 }
-        bestScore[0] = 0
-        for (i in 0 until n) {
-            val cur = bestScore[i]
-            if (cur == Int.MAX_VALUE) continue
-            for (len in 1..minOf(6, n - i)) {
-                val syl = lowerTail.substring(i, i + len)
-                if (syl !in valid) continue
-                val bareVowelPenalty = if (syl[0] in "aeo") 1 else 0
-                val cand = cur + 100 + bareVowelPenalty
-                if (cand < bestScore[i + len]) {
-                    bestScore[i + len] = cand
-                    prevIdx[i + len] = i
-                }
-            }
-        }
-        var end = n
-        while (end > 0 && bestScore[end] == Int.MAX_VALUE) end--
-        val newTail = when {
-            end < n -> tail.substring(0, end)
-            end > 0 && prevIdx[end] >= 0 -> tail.substring(0, prevIdx[end])
-            else -> tail.dropLast(1)
-        }
-        return (prefix + newTail).trimEnd('\'')
+        // Fallback: DP segmentation with single-letter/digraph fallback so mid-buffer
+        // initials or typos never cause a single backspace to delete multiple syllables.
+        val segs = segmentFullPinyinDp(lowerTail, valid)
+        val dropLen = segs.lastOrNull()?.length?.coerceIn(1, tail.length) ?: 1
+        return (prefix + tail.substring(0, tail.length - dropLen)).trimEnd('\'')
     }
 
     /** The stroke digits a filter's letters spell; anything else is dropped. */

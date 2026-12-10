@@ -144,5 +144,9 @@ class PinyinSyllableGlideDecoderTest {
         assertEquals("", PinyinComposer.backspaceBuffer("ni"))
         assertEquals("nijue", PinyinComposer.backspaceBuffer("nijued"))
         assertEquals("ni", PinyinComposer.backspaceBuffer("ni'jue"))
+        assertEquals("nihaosh", PinyinComposer.backspaceBuffer("nihaoshge"))
+        assertEquals("sh", PinyinComposer.backspaceBuffer("shge"))
+        assertEquals("wbx", PinyinComposer.backspaceBuffer("wbxh"))
+        assertEquals("liqnbijiao", PinyinComposer.backspaceBuffer("liqnbijiaoda"))
     }
 }
