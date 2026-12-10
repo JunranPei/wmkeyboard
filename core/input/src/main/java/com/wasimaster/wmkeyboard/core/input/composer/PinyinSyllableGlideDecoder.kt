@@ -531,16 +531,17 @@ object PinyinSyllableGlideDecoder {
         }
 
         // 5. Rescore top geometric candidates with LibIME full-sentence LM score.
-        // Add a per-syllable insertion baseline (+2.6 nats/syllable) so longer valid sentences
-        // (e.g. 4-syllable 你觉得呢) are not penalized against shorter 3-syllable nonsense paths.
+        // Keep geometric evidence dominant over unigram frequency gaps so exact single-syllable
+        // swipes (e.g. se, te, fa, qiao, chuang) are not pulled to higher-frequency neighbors
+        // (de, ye, ta, qidao, chufang), while real multi-syllable sentences still outrank ties.
         val rescored = geoBest.map { cand ->
             val joined = cand.syllables.joinToString("'")
             val lmScore = LibimePinyin.sentenceScore(joined, context)
             val combined = if (lmScore != null && lmScore.isFinite()) {
-                val balancedLm = lmScore + 2.6 * cand.syllables.size
-                -0.85 * cand.geoCost + 0.65 * balancedLm
+                val balancedLm = lmScore + 2.2 * cand.syllables.size
+                -2.40 * cand.geoCost + 0.35 * balancedLm
             } else {
-                -0.85 * cand.geoCost - 18.0
+                -2.40 * cand.geoCost - 18.0
             }
             cand.copy(score = combined)
         }.sortedByDescending { it.score }

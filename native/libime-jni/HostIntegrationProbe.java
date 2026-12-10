@@ -224,6 +224,29 @@ public class HostIntegrationProbe {
             check(!cands.isEmpty() && expectedHanzi.equals(cands.get(0)), "Glide Hanzi " + targetPinyin + " -> " + cands.stream().limit(5).toList());
             System.out.printf(Locale.ROOT, "glide:%s\t%s\t%.2f ms%n", targetPinyin, cands.get(0), ms);
         }
+        // Verify single-syllable swipes are not overridden by higher-frequency neighbors or 2-syllable splits.
+        for (String singleSyl : new String[] {"se", "te", "fa", "ga", "ha", "gu", "hu", "zhi", "pa", "qiao", "chuang", "zhuang"}) {
+            int len = singleSyl.length();
+            int segSteps = 8;
+            float[] xs = new float[(len - 1) * segSteps + 1];
+            float[] ys = new float[(len - 1) * segSteps + 1];
+            int k = 0;
+            for (int i = 0; i < len - 1; i++) {
+                var p0 = qwerty.get(singleSyl.charAt(i));
+                var p1 = qwerty.get(singleSyl.charAt(i + 1));
+                for (int s = 0; s < segSteps; s++) {
+                    float f = (float) s / segSteps;
+                    xs[k] = p0.getFirst() + (p1.getFirst() - p0.getFirst()) * f;
+                    ys[k] = p0.getSecond() + (p1.getSecond() - p0.getSecond()) * f;
+                    k++;
+                }
+            }
+            xs[k] = qwerty.get(singleSyl.charAt(len - 1)).getFirst();
+            ys[k] = qwerty.get(singleSyl.charAt(len - 1)).getSecond();
+            var decoded = PinyinSyllableGlideDecoder.INSTANCE.decode(xs, ys, qwerty, kw, 8, false, true, null);
+            check(!decoded.isEmpty() && singleSyl.equals(decoded.get(0).getSpelling()),
+                "Single-syllable glide " + singleSyl + " got " + decoded.stream().limit(4).map(r -> r.getSpelling()).toList());
+        }
         check(PinyinComposer.INSTANCE.candidates("",20).isEmpty(),"Empty input");
         check(!PinyinComposer.INSTANCE.candidates("niha",20).isEmpty(),"Backspace");
         first("nihao","你好");
