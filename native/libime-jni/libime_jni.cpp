@@ -74,6 +74,47 @@ Java_com_wasimaster_wmkeyboard_core_input_composer_LibimeNative_close(JNIEnv *, 
     delete reinterpret_cast<libime::PinyinIME *>(handle);
 }
 
+extern "C" JNIEXPORT void JNICALL
+Java_com_wasimaster_wmkeyboard_core_input_composer_LibimeNative_addUserWord(JNIEnv *env, jobject, jlong handle,
+    jstring fullPinyin, jstring word, jint count) {
+    try {
+        if (!handle) return;
+        auto *ime = reinterpret_cast<libime::PinyinIME *>(handle);
+        auto py = utf(env, fullPinyin);
+        auto hz = utf(env, word);
+        if (py.empty() || hz.empty()) return;
+        ime->dict()->addWord(libime::PinyinDictionary::UserDict, py, hz);
+        int times = std::clamp(static_cast<int>(count), 1, 8);
+        std::vector<std::string> sentence = {hz};
+        for (int i = 0; i < times; ++i) {
+            ime->model()->history().add(sentence);
+        }
+    } catch (const std::exception &e) { fail(env, e); }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_wasimaster_wmkeyboard_core_input_composer_LibimeNative_addUserPair(JNIEnv *env, jobject, jlong handle,
+    jstring prevWord, jstring word) {
+    try {
+        if (!handle) return;
+        auto *ime = reinterpret_cast<libime::PinyinIME *>(handle);
+        auto prev = utf(env, prevWord);
+        auto hz = utf(env, word);
+        if (prev.empty() || hz.empty()) return;
+        ime->model()->history().add(std::vector<std::string>{prev, hz});
+    } catch (const std::exception &e) { fail(env, e); }
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_wasimaster_wmkeyboard_core_input_composer_LibimeNative_clearUserHistory(JNIEnv *env, jobject, jlong handle) {
+    try {
+        if (!handle) return;
+        auto *ime = reinterpret_cast<libime::PinyinIME *>(handle);
+        ime->dict()->clear(libime::PinyinDictionary::UserDict);
+        ime->model()->history().clear();
+    } catch (const std::exception &e) { fail(env, e); }
+}
+
 // Four fields per candidate: text, consumed spelling bytes, full reading, log10 score.
 // The Kotlin owner serializes all access, including close/replacement.
 extern "C" JNIEXPORT jobjectArray JNICALL

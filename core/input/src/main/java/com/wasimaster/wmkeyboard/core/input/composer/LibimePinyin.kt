@@ -7,6 +7,11 @@ import kotlin.math.ln
 object LibimePinyin {
     private var handle = 0L
     private var loadedPaths: Pair<String, String>? = null
+    private var syncedStoreRef: CjkUserHistory? = null
+    private var syncedRevision: Long = -1L
+    private var syncedPersonalRef: Any? = null
+    private val syncedWordCounts = HashMap<String, Int>()
+    private val syncedPairs = HashSet<String>()
     @Volatile var available: Boolean = false
         private set
     @Volatile var lastError: String? = null
@@ -22,6 +27,11 @@ object LibimePinyin {
             if (handle != 0L) LibimeNative.close(handle)
             handle = replacement
             loadedPaths = paths
+            syncedStoreRef = null
+            syncedRevision = -1L
+            syncedPersonalRef = null
+            syncedWordCounts.clear()
+            syncedPairs.clear()
             available = true
             lastError = null
             CjkDictionaries.invalidate()
@@ -122,6 +132,65 @@ object LibimePinyin {
         return false
     }
 
+    /**
+     * Incrementally syncs user-learned words ([CjkLearning]) and personal dictionary entries
+     * ([PinyinPersonalWords]) into LibIME's native UserDict and UserLanguageModel history,
+     * enabling O(1) trie lookup, Jianpin, fuzzy Pinyin, and in-sentence composition (e.g.
+     * `woxihuanxyc` -> `我喜欢星语词`).
+     */
+    private fun syncUserHistoryLocked() {
+        if (!available || handle == 0L) return
+        val store = CjkLearning.store
+        val rev = store?.currentRevision() ?: -1L
+        val personal = PinyinPersonalWords.readings
+        if (store === syncedStoreRef && rev == syncedRevision && personal === syncedPersonalRef) return
+        val needsReset = store !== syncedStoreRef ||
+            (store != null && store.isEmptyFor(PinyinLearning.NAMESPACE) && syncedWordCounts.isNotEmpty())
+        syncedStoreRef = store
+        syncedRevision = rev
+        syncedPersonalRef = personal
+        try {
+            if (needsReset && (syncedWordCounts.isNotEmpty() || syncedPairs.isNotEmpty())) {
+                LibimeNative.clearUserHistory(handle)
+                syncedWordCounts.clear()
+                syncedPairs.clear()
+            }
+            if (store != null && !store.isEmptyFor(PinyinLearning.NAMESPACE)) {
+                for ((reading, word, count) in store.allPicksFor(PinyinLearning.NAMESPACE)) {
+                    val key = "$reading\u0000$word"
+                    val prevCount = syncedWordCounts[key] ?: 0
+                    if (count > prevCount) {
+                        val fullPy = PinyinComposer.segmentForLibime(reading)
+                        if (fullPy.isNotEmpty()) {
+                            LibimeNative.addUserWord(handle, fullPy, word, count - prevCount)
+                            syncedWordCounts[key] = count
+                        }
+                    }
+                }
+                for ((prev, word) in store.allPairsFor(PinyinLearning.NAMESPACE)) {
+                    val key = "$prev\u0000$word"
+                    if (syncedPairs.add(key)) {
+                        LibimeNative.addUserPair(handle, prev, word)
+                    }
+                }
+            }
+            for ((reading, words) in personal) {
+                val fullPy = PinyinComposer.segmentForLibime(reading)
+                if (fullPy.isEmpty()) continue
+                for ((word, count) in words) {
+                    val key = "$reading\u0000$word"
+                    val prevCount = syncedWordCounts[key] ?: 0
+                    if (count > prevCount) {
+                        LibimeNative.addUserWord(handle, fullPy, word, (count - prevCount).coerceAtLeast(1))
+                        syncedWordCounts[key] = count
+                    }
+                }
+            }
+        } catch (_: UnsatisfiedLinkError) {
+            // Gracefully tolerate older native libraries that predate addUserWord/addUserPair.
+        }
+    }
+
     @Synchronized
     internal fun decode(
         buffer: String,
@@ -133,6 +202,7 @@ object LibimePinyin {
         lockedSyllables: List<String> = emptyList(),
     ): List<Lattice.Cand>? {
         if (!available || buffer.isEmpty() || buffer.length > 144 || buffer.any { it !in 'a'..'z' && it != '\'' }) return null
+        syncUserHistoryLocked()
         return try {
             val words = context?.takeIf { it.isNotEmpty() }?.let { arrayOf(it) } ?: emptyArray()
             class Entry(val cand: Lattice.Cand, val pathRank: Int, val pathPenalty: Double, val itemRank: Int)
@@ -304,5 +374,8 @@ internal object LibimeNative {
     }
     external fun open(model: String, dictionary: String): Long
     external fun close(handle: Long)
+    external fun addUserWord(handle: Long, fullPinyin: String, word: String, count: Int)
+    external fun addUserPair(handle: Long, prevWord: String, word: String)
+    external fun clearUserHistory(handle: Long)
     external fun decode(handle: Long, spelling: String, contextWords: Array<String>, limit: Int, flags: Int): Array<String>
 }

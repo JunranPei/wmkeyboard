@@ -234,6 +234,23 @@ class CjkUserHistory(private val storageFile: File?) {
         return out
     }
 
+    /** Current mutation revision for incremental LibIME user-dict sync. */
+    @Synchronized
+    fun currentRevision(): Long = revision
+
+    /** All learned (previousWord, word) pairs in [namespace]. */
+    @Synchronized
+    fun allPairsFor(namespace: String): List<Pair<String, String>> {
+        val byPrev = pairs[namespace] ?: return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        for ((prev, followers) in byPrev) {
+            for ((word, count) in followers) {
+                if (count > 0) out.add(prev to word)
+            }
+        }
+        return out
+    }
+
     /** What the candidate menu has said about words in [namespace], or null when nothing. */
     fun adjustFor(namespace: String): WordAdjust? = adjustments[namespace]
 

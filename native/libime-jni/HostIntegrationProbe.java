@@ -215,7 +215,7 @@ public class HostIntegrationProbe {
             xs[k] = cx[len - 1];
             ys[k] = cy[len - 1];
             long tStart = System.nanoTime();
-            var decoded = PinyinSyllableGlideDecoder.INSTANCE.decode(xs, ys, qwerty, kw, 16, false, true, null);
+            var decoded = PinyinSyllableGlideDecoder.INSTANCE.decode(xs, ys, qwerty, kw, 16, false, true, null, null);
             double ms = (System.nanoTime() - tStart) / 1_000_000.0;
             check(!decoded.isEmpty(), "Empty glide decode for " + targetPinyin);
             String topSpelled = decoded.get(0).getSpelling();
@@ -243,7 +243,7 @@ public class HostIntegrationProbe {
             }
             xs[k] = qwerty.get(singleSyl.charAt(len - 1)).getFirst();
             ys[k] = qwerty.get(singleSyl.charAt(len - 1)).getSecond();
-            var decoded = PinyinSyllableGlideDecoder.INSTANCE.decode(xs, ys, qwerty, kw, 8, false, true, null);
+            var decoded = PinyinSyllableGlideDecoder.INSTANCE.decode(xs, ys, qwerty, kw, 8, false, true, null, null);
             check(!decoded.isEmpty() && singleSyl.equals(decoded.get(0).getSpelling()),
                 "Single-syllable glide " + singleSyl + " got " + decoded.stream().limit(4).map(r -> r.getSpelling()).toList());
         }
@@ -271,6 +271,10 @@ public class HostIntegrationProbe {
             var xingycCands = PinyinComposer.INSTANCE.candidates("xingyc", 10);
             check(!xingycCands.isEmpty() && "星语词".equals(xingycCands.get(0)),
                 "Mixed Jianpin xingyc should rank learned 星语词 #1: " + xingycCands);
+            // Verify LibIME native UserDict composes user-learned words inside full sentences!
+            var sentenceWithUserWord = PinyinComposer.INSTANCE.candidates("woxihuanxyc", 10);
+            check(sentenceWithUserWord.contains("我喜欢星语词"),
+                "LibIME native UserDict should compose 我喜欢星语词 for woxihuanxyc: " + sentenceWithUserWord);
             var niBefore = PinyinComposer.INSTANCE.candidates("nihao", 10);
             check(niBefore.contains("拟好"), "Expected 拟好 in nihao candidates: " + niBefore);
             CjkLearning.INSTANCE.learn(PinyinLearning.NAMESPACE, "nihao", "拟好");

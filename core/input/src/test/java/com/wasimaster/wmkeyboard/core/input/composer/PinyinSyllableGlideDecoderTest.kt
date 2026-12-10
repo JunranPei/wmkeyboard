@@ -149,4 +149,30 @@ class PinyinSyllableGlideDecoderTest {
         assertEquals("wbx", PinyinComposer.backspaceBuffer("wbxh"))
         assertEquals("liqnbijiao", PinyinComposer.backspaceBuffer("liqnbijiaoda"))
     }
+
+    @Test
+    fun velocityProfilePenalizesHighSpeedPassThrough() {
+        val (xs, ys) = swipePath("wang", cornerCut = 0f)
+        // Build timestamps with deceleration at true corners (w, a, n, g) and fast cruise mid-segments.
+        val ts = LongArray(xs.size)
+        var tMs = 0L
+        for (i in 1 until xs.size) {
+            val segPos = i % 8
+            val dt = if (segPos <= 1 || segPos >= 7) 26L else 8L
+            tMs += dt
+            ts[i] = tMs
+        }
+        val results = PinyinSyllableGlideDecoder.decode(
+            xs = xs,
+            ys = ys,
+            keyCenters = qwerty,
+            keyWidthPx = keyWidth,
+            limit = 8,
+            preview = false,
+            rescoreWithLibime = false,
+            ts = ts,
+        )
+        assertTrue("Expected wang #1 with velocity profile, got ${results.take(4).map { it.spelling }}",
+            results.isNotEmpty() && results[0].spelling == "wang")
+    }
 }

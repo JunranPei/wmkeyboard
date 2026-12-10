@@ -119,6 +119,7 @@ object PinyinSyllableGlideDecoder {
         preview: Boolean = false,
         rescoreWithLibime: Boolean = !preview,
         context: String? = null,
+        ts: LongArray? = null,
     ): List<Result> {
         val valid = PinyinSyllables.valid
         if (valid.isEmpty() || xs.size < 2 || xs.size != ys.size || keyWidthPx <= 0f || keyCenters.size < 20) {
@@ -159,6 +160,8 @@ object PinyinSyllableGlideDecoder {
         val numSamples = (totalArc / STEP_ARC_KW).toInt().coerceIn(MIN_SAMPLES, MAX_SAMPLES)
         val sx = FloatArray(numSamples)
         val sy = FloatArray(numSamples)
+        val hasTimestamps = ts != null && ts.size == rawN && ts[rawN - 1] > ts[0]
+        val st = if (hasTimestamps) FloatArray(numSamples) else null
         val stepArc = totalArc / (numSamples - 1)
         var rawIdx = 0
         for (t in 0 until numSamples) {
@@ -168,7 +171,34 @@ object PinyinSyllableGlideDecoder {
             val frac = if (segLen > 1e-6f) ((target - cumArc[rawIdx]) / segLen).coerceIn(0f, 1f) else 0f
             sx[t] = (xs[rawIdx] + frac * (xs[rawIdx + 1] - xs[rawIdx])) * invKw
             sy[t] = (ys[rawIdx] + frac * (ys[rawIdx + 1] - ys[rawIdx])) * invKw
+            if (st != null && ts != null) {
+                st[t] = (ts[rawIdx] - ts[0]).toFloat() + frac * (ts[rawIdx + 1] - ts[rawIdx]).toFloat()
+            }
         }
+        // Compute smoothed local velocity profile (Quinn & Zhai 2016): users decelerate slightly
+        // near intended via-points and cruise at peak speed over unrelated pass-through keys.
+        val velCost: FloatArray? = if (st != null && numSamples >= 6) {
+            val speeds = FloatArray(numSamples)
+            for (t in 2 until numSamples - 2) {
+                val dt = (st[t + 2] - st[t - 2]).coerceAtLeast(1f)
+                speeds[t] = (4f * stepArc) / dt * 1000f
+            }
+            speeds[0] = speeds[2]
+            speeds[1] = speeds[2]
+            speeds[numSamples - 2] = speeds[numSamples - 3]
+            speeds[numSamples - 1] = speeds[numSamples - 3]
+            val interior = speeds.copyOfRange(2, numSamples - 2)
+            interior.sort()
+            val medianSpeed = interior[interior.size / 2].coerceAtLeast(0.5f)
+            FloatArray(numSamples) { t ->
+                val rel = speeds[t] / medianSpeed
+                when {
+                    rel < 0.72f -> -((0.72f - rel) / 0.72f * 0.22f).coerceIn(0f, 0.22f)
+                    rel > 1.25f -> ((rel - 1.25f) * 0.45f).coerceIn(0f, 0.32f)
+                    else -> 0f
+                }
+            }
+        } else null
         // Preserve sharp macroscopic turning points (e.g. 180-degree reversals like q->i->q or i->q->u)
         // so uniform arc-length resampling does not clip the apex by up to stepArc/2.
         var prevAnchor = 0
@@ -487,7 +517,8 @@ object PinyinSyllableGlideDecoder {
                             }
                         } else {
                             val ideal = keyDist[st.lastChar][edge.firstChar]
-                            travelCost(actual, ideal) + chordPen
+                            val vPen = if (velCost != null) velCost[tNext] else 0f
+                            (travelCost(actual, ideal) + chordPen + vPen).coerceAtLeast(0f)
                         }
                         if (transCost > 8.5f) continue
                         val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY

@@ -265,6 +265,8 @@ object PinyinComposer : Composer {
         return segs
     }
 
+    internal fun segmentForLibime(text: String): String = segmentForPreview(text.lowercase())
+
     private fun segmentForPreview(text: String): String {
         if (text.isEmpty()) return ""
         val parts = text.split('\'').filter { it.isNotEmpty() }

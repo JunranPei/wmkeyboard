@@ -39082,6 +39082,7 @@ open class WMKeyboardService : InputMethodService() {
         if (points.size < 2 || keyWidthPx <= 0f) return null
         val xs = FloatArray(points.size) { points[it].x }
         val ys = FloatArray(points.size) { points[it].y }
+        val ts = LongArray(points.size) { points[it].t }
         val centers = HashMap<Char, Pair<Float, Float>>(32)
         for (k in keys) {
             if (k.codePoint in 'a'.code..'z'.code || k.codePoint in 'A'.code..'Z'.code) {
@@ -39099,6 +39100,7 @@ open class WMKeyboardService : InputMethodService() {
             preview = preview,
             rescoreWithLibime = !preview,
             context = CjkContext.before.takeIf { it.isNotEmpty() },
+            ts = ts,
         )
         if (results.isEmpty()) return null
         val words = results.map { it.spelling }
