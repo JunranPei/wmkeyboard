@@ -221,6 +221,19 @@ class CjkUserHistory(private val storageFile: File?) {
             ?.map { it.key to it.value }
             .orEmpty()
 
+    /** All learned (reading, word, count) entries in [namespace], for Jianpin/initial matching. */
+    @Synchronized
+    fun allPicksFor(namespace: String): List<Triple<String, String, Int>> {
+        val byReading = picks[namespace] ?: return emptyList()
+        val out = ArrayList<Triple<String, String, Int>>()
+        for ((reading, words) in byReading) {
+            for ((word, count) in words) {
+                if (count > 0) out.add(Triple(reading, word, count))
+            }
+        }
+        return out
+    }
+
     /** What the candidate menu has said about words in [namespace], or null when nothing. */
     fun adjustFor(namespace: String): WordAdjust? = adjustments[namespace]
 

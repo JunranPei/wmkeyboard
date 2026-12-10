@@ -1068,10 +1068,40 @@ object PinyinComposer : Composer {
     }
 
     /**
-     * Fast O(1) lookup of user-learned phrases ([CjkLearning]) and personal dictionary words
-     * ([PinyinPersonalWords]) covering the full [buffer], its leading syllable prefixes, or
-     * bare-initial Jianpin expansions (e.g. `d` -> `de`/`dui`/`deng`), so LibIME mode preserves
-     * full autonomous learning and user memory without running legacy [Lattice.decode].
+     * Returns true when [query] (e.g. `xyc`, `zhg`, `xingyc`, `d`) matches all syllables of
+     * [reading] (e.g. `xingyuci`, `zhongguo`, `dui`) via full syllable, 1-letter initial, or
+     * `zh`/`ch`/`sh` digraph initial.
+     */
+    private fun matchesJianpinQuery(reading: String, query: String, valid: Set<String>): Boolean {
+        if (reading.isEmpty() || query.isEmpty() || reading[0] != query[0] || reading.length < query.length) return false
+        if (reading == query) return true
+        val syls = segmentFullPinyinDp(reading, valid)
+        if (syls.isEmpty() || query.length < syls.size) return false
+        fun match(sIdx: Int, qPos: Int): Boolean {
+            if (sIdx == syls.size) return qPos == query.length
+            val remSyls = syls.size - sIdx
+            val remChars = query.length - qPos
+            if (remChars < remSyls) return false
+            val syl = syls[sIdx]
+            if (query[qPos] != syl[0]) return false
+            if (qPos + syl.length <= query.length && query.regionMatches(qPos, syl, 0, syl.length)) {
+                if (match(sIdx + 1, qPos + syl.length)) return true
+            }
+            if (syl.length >= 2 && (syl.startsWith("zh") || syl.startsWith("ch") || syl.startsWith("sh")) &&
+                qPos + 2 <= query.length && query[qPos + 1] == 'h'
+            ) {
+                if (match(sIdx + 1, qPos + 2)) return true
+            }
+            return match(sIdx + 1, qPos + 1)
+        }
+        return match(0, 0)
+    }
+
+    /**
+     * Fast O(1)/bounded lookup of user-learned phrases ([CjkLearning]) and personal dictionary
+     * words ([PinyinPersonalWords]) covering the full [buffer], its leading syllable prefixes,
+     * or single/multi-letter Jianpin initials (e.g. `d` -> `dui`, `xyc` -> `xingyuci`, `zhg` -> `zhongguo`),
+     * so LibIME mode preserves full autonomous learning and user memory without running legacy [Lattice.decode].
      */
     private fun learnedCandidatesFor(buffer: String, lockedSyllables: List<String>): List<Lattice.Cand> {
         val store = CjkLearning.store
@@ -1081,35 +1111,12 @@ object PinyinComposer : Composer {
         if (!hasLearned && personal.isEmpty()) return emptyList()
         val out = ArrayList<Lattice.Cand>()
         val seen = HashSet<String>()
+        val valid = PinyinSyllables.valid
         val cleanFull = buffer.replace("'", "")
-        // Bare initial (e.g. "d", "zh"): expand via Jianpin so single-initial typing connects to memory.
-        val jianpinExpansions = jianpin()?.expansions?.get(cleanFull)
-        if (jianpinExpansions != null && cleanFull !in PinyinSyllables.valid) {
-            val hits = ArrayList<Triple<String, String, Int>>()
-            for (syl in jianpinExpansions) {
-                if (!matchesLocked(syl, lockedSyllables)) continue
-                if (hasLearned) {
-                    for ((word, count) in store.wordsFor(NAMESPACE, syl)) {
-                        hits.add(Triple(word, syl, count))
-                    }
-                }
-                personal[syl]?.forEach { (word, count) ->
-                    hits.add(Triple(word, syl, count))
-                }
-            }
-            hits.sortByDescending { it.third }
-            for ((word, syl, count) in hits) {
-                if (seen.add(word)) {
-                    out.add(Lattice.Cand(word, buffer.length, count.toDouble(), syl))
-                    if (out.size >= 24) break
-                }
-            }
-            return out
-        }
-        // Build (consumedInBuffer, cleanReading) pairs from longest (full buffer) down to first syllable.
+        // 1. Exact full-buffer and leading-prefix matches (highest priority).
         val spans = ArrayList<Pair<Int, String>>()
         if (cleanFull.isNotEmpty()) spans.add(buffer.length to cleanFull)
-        val segs = segmentFullPinyinDp(cleanFull, PinyinSyllables.valid)
+        val segs = segmentFullPinyinDp(cleanFull, valid)
         if (segs.size > 1) {
             var cleanAcc = ""
             var rawIdx = 0
@@ -1138,6 +1145,37 @@ object PinyinComposer : Composer {
             personal[reading]?.forEach { (word, count) ->
                 if (seen.add(word)) {
                     out.add(Lattice.Cand(word, consumed, count.toDouble(), reading))
+                }
+            }
+        }
+        // 2. Single- and multi-letter Jianpin initial matches (e.g. d, zh, xyc, zhg, xingyc)
+        //    covering the full buffer, so typing initials finds user-learned phrases.
+        if (CjkConfig.jianpin && cleanFull.isNotEmpty() && cleanFull.length <= 12) {
+            val hits = ArrayList<Triple<String, String, Int>>()
+            if (hasLearned) {
+                for ((reading, word, count) in store.allPicksFor(NAMESPACE)) {
+                    if (reading != cleanFull && matchesLocked(reading, lockedSyllables) &&
+                        matchesJianpinQuery(reading, cleanFull, valid)
+                    ) {
+                        hits.add(Triple(word, reading, count))
+                    }
+                }
+            }
+            for ((reading, words) in personal) {
+                if (reading != cleanFull && matchesLocked(reading, lockedSyllables) &&
+                    matchesJianpinQuery(reading, cleanFull, valid)
+                ) {
+                    for ((word, count) in words) hits.add(Triple(word, reading, count))
+                }
+            }
+            if (hits.isNotEmpty()) {
+                hits.sortByDescending { it.third }
+                var added = 0
+                for ((word, reading, count) in hits) {
+                    if (seen.add(word)) {
+                        out.add(Lattice.Cand(word, buffer.length, count.toDouble(), reading))
+                        if (++added >= 24) break
+                    }
                 }
             }
         }

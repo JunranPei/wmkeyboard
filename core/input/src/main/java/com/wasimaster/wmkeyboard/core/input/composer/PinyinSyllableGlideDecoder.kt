@@ -29,7 +29,7 @@ object PinyinSyllableGlideDecoder {
     private const val SIGMA = 0.58f
     private const val MAX_POINT_COST = 14.0f
     private const val START_LETTER_MAX_COST = 3.8f
-    private const val INNER_LETTER_MAX_COST = 4.8f
+    private const val INNER_LETTER_MAX_COST = 3.8f
     private const val MAX_EDGE_COST = 8.5f
     private const val OVER_TRAVEL_WEIGHT = 1.80f
     private const val UNDER_TRAVEL_WEIGHT = 0.05f

@@ -225,7 +225,7 @@ public class HostIntegrationProbe {
             System.out.printf(Locale.ROOT, "glide:%s\t%s\t%.2f ms%n", targetPinyin, cands.get(0), ms);
         }
         // Verify single-syllable swipes are not overridden by higher-frequency neighbors or 2-syllable splits.
-        for (String singleSyl : new String[] {"se", "te", "fa", "ga", "ha", "gu", "hu", "zhi", "pa", "qiao", "chuang", "zhuang", "hen", "han", "men", "hao", "hai"}) {
+        for (String singleSyl : new String[] {"se", "te", "fa", "ga", "ha", "gu", "hu", "zhi", "pa", "qiao", "chuang", "zhuang", "hen", "han", "men", "hao", "hai", "wang", "fang", "bang", "gang", "tang"}) {
             int len = singleSyl.length();
             int segSteps = 8;
             float[] xs = new float[(len - 1) * segSteps + 1];
@@ -264,6 +264,13 @@ public class HostIntegrationProbe {
             var learnedCands = PinyinComposer.INSTANCE.candidates("xingyuci", 10);
             check(!learnedCands.isEmpty() && "星语词".equals(learnedCands.get(0)),
                 "User-learned phrase should rank #1 in LibIME mode: " + learnedCands);
+            // Verify multi-letter and mixed Jianpin initials (xyc, xingyc) find user-learned phrases.
+            var xycCands = PinyinComposer.INSTANCE.candidates("xyc", 10);
+            check(!xycCands.isEmpty() && "星语词".equals(xycCands.get(0)),
+                "Multi-letter initials xyc should rank learned 星语词 #1: " + xycCands);
+            var xingycCands = PinyinComposer.INSTANCE.candidates("xingyc", 10);
+            check(!xingycCands.isEmpty() && "星语词".equals(xingycCands.get(0)),
+                "Mixed Jianpin xingyc should rank learned 星语词 #1: " + xingycCands);
             var niBefore = PinyinComposer.INSTANCE.candidates("nihao", 10);
             check(niBefore.contains("拟好"), "Expected 拟好 in nihao candidates: " + niBefore);
             CjkLearning.INSTANCE.learn(PinyinLearning.NAMESPACE, "nihao", "拟好");
