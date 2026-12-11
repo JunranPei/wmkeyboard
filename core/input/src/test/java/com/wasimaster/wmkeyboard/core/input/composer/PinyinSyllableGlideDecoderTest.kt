@@ -400,4 +400,45 @@ class PinyinSyllableGlideDecoderTest {
         assertTrue("Expected slot 1 (yu) to carry independent alternatives", slots[1].alternatives.isNotEmpty())
         assertTrue("Expected slot 3 (e) to carry independent alternatives", slots[3].alternatives.isNotEmpty())
     }
+
+    @Test
+    fun decodesWuQianWenZhuangTaiXiaWithoutSplittingXiYa() {
+        val rawPts = "wuqianwenzhuangtaixia".map { qwerty.getValue(it) }
+        val xsList = ArrayList<Float>()
+        val ysList = ArrayList<Float>()
+        for (i in 0 until rawPts.size - 1) {
+            for (s in 0 until 8) {
+                val frac = s / 8f
+                xsList.add(rawPts[i].first + (rawPts[i + 1].first - rawPts[i].first) * frac)
+                ysList.add(rawPts[i].second + (rawPts[i + 1].second - rawPts[i].second) * frac)
+            }
+        }
+        xsList.add(rawPts.last().first)
+        ysList.add(rawPts.last().second)
+        val mockLm: (String, String?) -> Double? = { py, _ ->
+            when (py) {
+                "wu'qian" -> -6.0
+                "wu'qian'wen" -> -9.0
+                "wu'qian'wen'zhuang" -> -12.0
+                "wu'qian'wen'zhuang'tai" -> -14.5
+                "wu'qian'wen'zhuang'tai'xia" -> -16.5
+                "wu'qian'wen'zhuang'tai'xi'ya" -> -19.5
+                else -> -5.5 * (py.count { it == '\'' } + 1)
+            }
+        }
+        val lmRes = PinyinSyllableGlideDecoder.decode(
+            xs = xsList.toFloatArray(),
+            ys = ysList.toFloatArray(),
+            keyCenters = qwerty,
+            keyWidthPx = keyWidth,
+            limit = 16,
+            preview = false,
+            rescoreWithLibime = true,
+            lmScorer = mockLm,
+        )
+        assertTrue(
+            "Expected wuqianwenzhuangtaixia #1 over wuqianwenzhuangtaixiya, got ${lmRes.take(8).map { it.syllables.joinToString("'") }}",
+            lmRes.isNotEmpty() && lmRes[0].spelling == "wuqianwenzhuangtaixia",
+        )
+    }
 }

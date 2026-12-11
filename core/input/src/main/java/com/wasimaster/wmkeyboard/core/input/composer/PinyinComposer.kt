@@ -1530,8 +1530,16 @@ object PinyinComposer : Composer {
                         }
                         if (!rem.isNullOrEmpty() && rem != remTyped) PinyinGlide.Alternative(rem, alt.penalty) else null
                     }.distinctBy { it.spelling }
-                    if (tailAlts.isNotEmpty()) {
-                        updated.add(PinyinGlide.Stroke(delta.coerceAtLeast(0), remTyped, tailAlts))
+                    val remainingSlots = stroke.slots.mapNotNull { slot ->
+                        val shiftedStart = slot.start - cut
+                        if (shiftedStart >= 0 && shiftedStart + slot.typed.length <= remTyped.length &&
+                            remTyped.startsWith(slot.typed, shiftedStart)
+                        ) {
+                            slot.copy(start = shiftedStart)
+                        } else null
+                    }
+                    if (tailAlts.isNotEmpty() || remainingSlots.isNotEmpty()) {
+                        updated.add(PinyinGlide.Stroke(delta.coerceAtLeast(0), remTyped, tailAlts, remainingSlots))
                     }
                 }
             }

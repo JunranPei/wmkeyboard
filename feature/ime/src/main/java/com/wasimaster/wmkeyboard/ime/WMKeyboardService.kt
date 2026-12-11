@@ -40350,7 +40350,7 @@ open class WMKeyboardService : InputMethodService() {
                 val currentState = _uiState.value
                 if (currentState.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding) {
                     val liveSpelling = reading.words.first()
-                    if (currentState.livePinyinGlidePreview != liveSpelling) {
+                    if (currentState.livePinyinGlidePreview != liveSpelling || currentState.suggestions.isEmpty()) {
                         val previewBuffer = composing.toString() + liveSpelling
                         val liveCands = onTypingLane {
                             PinyinComposer.candidates(previewBuffer, PinyinComposer.quickCandidateLimit)
@@ -40360,6 +40360,7 @@ open class WMKeyboardService : InputMethodService() {
                             it.copy(
                                 livePinyinGlidePreview = liveSpelling,
                                 suggestions = liveCands,
+                                inlineEmoji = false,
                             )
                         }
                     }

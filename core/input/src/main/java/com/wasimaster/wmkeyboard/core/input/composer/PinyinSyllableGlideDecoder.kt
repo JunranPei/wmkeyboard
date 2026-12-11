@@ -49,7 +49,7 @@ object PinyinSyllableGlideDecoder {
     private const val STRAIGHT_PASS_END_PENALTY = 0.25f
     private const val SHAPE_SAMPLES = 24
     private const val SHAPE_WEIGHT = 0.65
-    private const val INLINE_LM_WEIGHT = 0.145
+    private const val INLINE_LM_WEIGHT = 0.28
     private const val MAX_INLINE_LM_CALLS = 56
     private const val MAX_INLINE_LM_PER_BUCKET = 16
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
@@ -344,7 +344,13 @@ object PinyinSyllableGlideDecoder {
             val prevRow = dp[depth]
             val syl = node.syllable
             if (syl != null) {
-                val lenAdjust = if (syl.length == 1) SINGLE_LETTER_SYL_EXTRA else -LETTER_MATCH_BONUS * (syl.length - 1)
+                // Only penalize 1-letter vowel syllables (a, e, o) when they sit on a flat pass-through;
+                // a sharp turning point on e/a/o (e.g. i -> e -> l in "太饿了") is an intentional vertex.
+                val lenAdjust = if (syl.length == 1) {
+                    SINGLE_LETTER_SYL_EXTRA * (1f - cornerSharpness[t0])
+                } else {
+                    -LETTER_MATCH_BONUS * (syl.length - 1)
+                }
                 // Keep up to `maxEdges` well-separated local-best end times for (t0, syl) so repeated
                 // letters later in the stroke (e.g. e1 vs e2 in nijuedene) don't evict the earlier match.
                 var bestT1 = -1
@@ -825,12 +831,15 @@ object PinyinSyllableGlideDecoder {
             val joined = cand.syllables.joinToString("'")
             val lmScore = cachedLmScore(joined, respectInlineBudget = false)
             val shapePen = SHAPE_WEIGHT * shapeDistance(cand.spelling)
+            // Balance geometry (-2.00) and LibIME LM (+0.65) so a 1-key touch drift (e.g. touching 'i'
+            // when swiping "you yu tai e le") is still rescued by strong sentence probability, while
+            // keeping per-syllable bonus gentle (1.65) so 1-syllable words (xia) aren't split (xi'ya).
             val combined = if (lmScore != null && lmScore.isFinite()) {
-                val sylBonus = 2.2 + 2.2 * arcScale * (cand.syllables.size - 1)
+                val sylBonus = 2.2 + 1.65 * arcScale * (cand.syllables.size - 1)
                 val balancedLm = lmScore + sylBonus
-                -2.40 * cand.geoCost - shapePen + 0.35 * balancedLm
+                -2.00 * cand.geoCost - shapePen + 0.65 * balancedLm
             } else {
-                -2.40 * cand.geoCost - shapePen - 18.0
+                -2.00 * cand.geoCost - shapePen - 18.0
             }
             cand.copy(score = combined)
         }.sortedByDescending { it.score }

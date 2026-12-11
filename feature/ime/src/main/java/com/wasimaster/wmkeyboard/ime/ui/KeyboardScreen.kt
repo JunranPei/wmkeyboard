@@ -2139,6 +2139,7 @@ internal val LocalLiveUiState = staticCompositionLocalOf<State<KeyboardUiState>?
  */
 internal fun KeyboardUiState.withoutTypingFields(): KeyboardUiState =
     if (suggestions.isEmpty() && emojiSuggestions.isEmpty() && composingPreview.isEmpty() &&
+        livePinyinGlidePreview.isEmpty() &&
         nextLetterBias.isEmpty() && autocorrectWord == null && newWords.isEmpty() &&
         stripTyped == null && sentenceOpeners.isEmpty() && punctuationSuggestions.isEmpty() &&
         phoneticCandidates.isEmpty() && octopus.isEmpty() && octopusGlide.isEmpty() &&
@@ -2150,6 +2151,7 @@ internal fun KeyboardUiState.withoutTypingFields(): KeyboardUiState =
             suggestions = emptyList(),
             emojiSuggestions = emptyList(),
             composingPreview = "",
+            livePinyinGlidePreview = "",
             nextLetterBias = emptyMap(),
             autocorrectWord = null,
             newWords = emptySet(),
@@ -2170,6 +2172,7 @@ private fun KeyboardUiState.withTypingFrom(live: KeyboardUiState): KeyboardUiSta
         suggestions = live.suggestions,
         emojiSuggestions = live.emojiSuggestions,
         composingPreview = live.composingPreview,
+        livePinyinGlidePreview = live.livePinyinGlidePreview,
         nextLetterBias = live.nextLetterBias,
         autocorrectWord = live.autocorrectWord,
         newWords = live.newWords,
@@ -2196,7 +2199,7 @@ internal fun withLiveTyping(state: KeyboardUiState): KeyboardUiState {
     if (LocalKeyboardPreviewHost.current) return state
     val now = live.value
     return remember(
-        state, now.suggestions, now.emojiSuggestions, now.composingPreview,
+        state, now.suggestions, now.emojiSuggestions, now.composingPreview, now.livePinyinGlidePreview,
         now.nextLetterBias, now.autocorrectWord, now.newWords,
         now.stripTyped, now.sentenceOpeners, now.punctuationSuggestions, now.phoneticCandidates,
         now.octopus, now.octopusGlide, now.stickerOffer, now.stripOffers.parts,
@@ -2204,6 +2207,7 @@ internal fun withLiveTyping(state: KeyboardUiState): KeyboardUiState {
         val same = state.suggestions === now.suggestions &&
             state.emojiSuggestions === now.emojiSuggestions &&
             state.composingPreview == now.composingPreview &&
+            state.livePinyinGlidePreview == now.livePinyinGlidePreview &&
             state.nextLetterBias === now.nextLetterBias &&
             state.autocorrectWord == now.autocorrectWord &&
             state.newWords === now.newWords &&
@@ -4713,12 +4717,12 @@ private fun TopBar(
     // One effect owns both the settle beat and the override reset, so the
     // override's live value can be read before it is cleared — two effects
     // racing on the same key left showToolbar reading a half-updated pair.
-    LaunchedEffect(hasSuggestions) {
+    LaunchedEffect(hasSuggestions, state.livePinyinGlidePreview.isNotEmpty()) {
         if (hasSuggestions) {
             emptySettled = false
             // Suggestions-first rests on the strip, so a hand-opened toolbar
             // override only clears once fresh candidates actually arrive.
-            if (suggestionsFirst) toolbarOverride = false
+            if (suggestionsFirst || state.livePinyinGlidePreview.isNotEmpty()) toolbarOverride = false
         } else {
             // Is the hand-opened toolbar the surface right now? Captured before
             // the reset just below clears it.
@@ -4786,14 +4790,15 @@ private fun TopBar(
     // which needs the old node gone before the new one is placed.
     var showToolbar by remember { mutableStateOf(wantToolbar) }
     val barExit = remember { Animatable(1f) }
-    LaunchedEffect(wantToolbar, state.settings.reduceMotion) {
+    val liveGlideInstant = state.livePinyinGlidePreview.isNotEmpty()
+    LaunchedEffect(wantToolbar, state.settings.reduceMotion, liveGlideInstant) {
         if (wantToolbar == showToolbar) {
             // Flipped back inside the fade — the surface that was leaving is
             // staying after all, so bring it back rather than leaving it dim.
             if (barExit.value != 1f) barExit.animateTo(1f, tween(ToolbarExitMs))
             return@LaunchedEffect
         }
-        if (state.settings.reduceMotion) {
+        if (state.settings.reduceMotion || (!wantToolbar && liveGlideInstant)) {
             barExit.snapTo(1f)
             showToolbar = wantToolbar
             return@LaunchedEffect
@@ -4867,8 +4872,8 @@ private fun TopBar(
     // to the current state so a strip that opens already showing doesn't fade in
     // from nothing.
     val stripContentAlpha = remember { Animatable(if (stripContentVisible) 1f else 0f) }
-    LaunchedEffect(stripContentVisible, state.settings.reduceMotion) {
-        if (state.settings.reduceMotion) {
+    LaunchedEffect(stripContentVisible, state.settings.reduceMotion, liveGlideInstant) {
+        if (state.settings.reduceMotion || (stripContentVisible && liveGlideInstant)) {
             // No fade, but the hide still debounces so a typing-burst gap
             // doesn't blink the strip off and back on. Deferring a snap adds no
             // motion, so reduce-motion is honoured.
