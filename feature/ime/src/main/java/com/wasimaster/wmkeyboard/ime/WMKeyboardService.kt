@@ -29040,6 +29040,8 @@ open class WMKeyboardService : InputMethodService() {
         }
         val ic = currentInputConnection ?: return
         if (composing.isEmpty()) return
+        // Cancel any in-flight suggestion job before mutating PinyinComposer lock state.
+        suggestionJob?.cancel()
         val picked = if (reading.isEmpty()) {
             if (state.composer === PinyinComposer) PinyinComposer.unlockLastSyllable() else null
         } else {

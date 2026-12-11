@@ -5482,11 +5482,15 @@ private fun FloatingPinyinComposingPreview(
     modifier: Modifier = Modifier,
 ) {
     val live = withLiveTyping(barState)
+    val liveGlideWord = if (LocalKeyboardPreviewHost.current) "" else {
+        (LocalLiveUiState.current?.value?.glideStroke?.glideWord ?: live.glideStroke.glideWord).orEmpty()
+    }
     PinyinComposingPreviewBar(
         state = live,
         surfaceColor = surfaceColor,
         earLeftDp = earLeftDp,
         topLeftConvexDp = topLeftConvexDp,
+        liveGlideWord = liveGlideWord,
         modifier = modifier.layout { measurable, constraints ->
             val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             layout(0, 0) { placeable.place(0, -placeable.height) }

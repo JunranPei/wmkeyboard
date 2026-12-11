@@ -504,6 +504,9 @@ object PinyinSyllableGlideDecoder {
                     if (chordPen > 6.5f) continue
                     val actual = (tNext - t) * stepArc
                     for (edge in nextEdges) {
+                        // A consecutive syllable ending on the same key (e.g. shu + yu on 'u') cannot
+                        // be hallucinated at the stroke endpoint without actually leaving and returning.
+                        if (edge.lastChar == st.lastChar && (edge.tEnd - t) * stepArc < 0.85f) continue
                         val isVowelStart = edge.firstChar == ('a' - 'a') || edge.firstChar == ('e' - 'a') || edge.firstChar == ('o' - 'a')
                         val sameKey = !isVowelStart && edge.firstChar == st.lastChar
                         val adjKey = !isVowelStart && !sameKey && keyDist[st.lastChar][edge.firstChar] <= 1.25f
@@ -527,7 +530,23 @@ object PinyinSyllableGlideDecoder {
                             val ideal = keyDist[st.lastChar][edge.firstChar]
                             val vPen = if (velCost != null) velCost[tNext] else 0f
                             val vowelRepeatPen = if (isVowelStart && edge.firstChar == st.lastChar && actual < 0.65f) 1.8f else 0f
-                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen).coerceAtLeast(0f)
+                            // For vowel-start transitions (e.g. li -> ou on an o->i->u swipe for "lou"),
+                            // penalize teleporting without traveling to the vowel key or moving opposite
+                            // to the ideal key-to-key vector.
+                            var vowelDirPen = 0f
+                            if (isVowelStart && edge.firstChar != st.lastChar && ideal >= 0.8f) {
+                                if (actual < 0.5f * ideal) {
+                                    vowelDirPen += 1.6f * (0.5f * ideal - actual)
+                                }
+                                val moveDx = sx[tNext] - sx[t]
+                                val moveDy = sy[tNext] - sy[t]
+                                val idealDx = kx[edge.firstChar] - kx[st.lastChar]
+                                val idealDy = ky[edge.firstChar] - ky[st.lastChar]
+                                if (moveDx * idealDx + moveDy * idealDy < 0f) {
+                                    vowelDirPen += 2.0f
+                                }
+                            }
+                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen + vowelDirPen).coerceAtLeast(0f)
                         }
                         if (transCost > 8.5f) continue
                         val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY

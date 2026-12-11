@@ -222,6 +222,44 @@ class PinyinSyllableGlideDecoderTest {
         val niAnIdx = nianResults.indexOfFirst { it.syllables == listOf("ni", "an") }
         assertTrue("Expected curved nian in top 4 ahead of ni+an, got ${nianResults.take(6).map { it.syllables }}",
             nianIdx in 0..3 && (niAnIdx < 0 || nianIdx < niAnIdx))
+
+        // Swiping lou/shou/gou/kou/mou passes over 'i' on o->i->u and must NOT split into li+ou etc.
+        // Swiping shu/zhu/chu ends on 'u' adjacent to 'y' and must NOT append phantom 'yu'.
+        for (singleSyl in listOf("lou", "shou", "gou", "kou", "mou", "shu", "zhu", "chu")) {
+            val res = decodeSpelling(singleSyl, cornerCut = 0f)
+            assertTrue("Expected $singleSyl #1 as single syllable, got ${res.take(4).map { it.syllables }}",
+                res.isNotEmpty() && res[0].syllables == listOf(singleSyl))
+        }
+        // z->h->o is geometrically collinear with z->o, so zhou ties zou in pure geometry but must outrank zhi+ou.
+        val zhouRes = decodeSpelling("zhou", cornerCut = 0f)
+        val zhouIdx = zhouRes.indexOfFirst { it.syllables == listOf("zhou") }
+        val zhiOuIdx = zhouRes.indexOfFirst { it.syllables == listOf("zhi", "ou") }
+        assertTrue("Expected zhou in top 2 ahead of zhi+ou, got ${zhouRes.take(4).map { it.syllables }}",
+            zhouIdx in 0..1 && (zhiOuIdx < 0 || zhouIdx < zhiOuIdx))
+    }
+
+    @Test
+    fun staleBackgroundBufferDoesNotWipeActiveLock() {
+        val prevDouble = CjkConfig.doublePinyin
+        CjkConfig.doublePinyin = DoublePinyinScheme.OFF
+        PinyinComposer.clearLockedSyllables()
+        PinyinComposer.clearGlideStrokes()
+        try {
+            val lockedBuf = PinyinComposer.pickReading("juedong", "jue")
+            assertEquals("jue'dong", lockedBuf)
+            assertEquals(1, PinyinComposer.lockedSyllableCount)
+            // Simulate an in-flight background decode still reading the pre-lock buffer "juedong".
+            PinyinComposer.previewParts("juedong")
+            PinyinComposer.readings("juedong")
+            // The active lock on "jue'dong" must remain intact and "dong" must be in readings.
+            assertEquals(1, PinyinComposer.lockedSyllableCount)
+            assertTrue("Expected dong in readings after stale call, got ${PinyinComposer.readings("jue'dong")}",
+                "dong" in PinyinComposer.readings("jue'dong"))
+        } finally {
+            PinyinComposer.clearLockedSyllables()
+            PinyinComposer.clearGlideStrokes()
+            CjkConfig.doublePinyin = prevDouble
+        }
     }
 
     @Test

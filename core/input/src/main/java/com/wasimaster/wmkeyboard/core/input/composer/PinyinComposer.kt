@@ -183,10 +183,9 @@ object PinyinComposer : Composer {
         if (CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(lower)) return "" to lower
         val cut = lower.indexOf(STROKE_MARK)
         val raw = if (cut >= 0) lower.substring(0, cut) else lower
-        syncLockedState(raw)
-        val locked = lockedSyllablesOf(raw)
+        val (curLockedEnd, locked) = activeLockFor(raw)
         val lockedText = locked.joinToString("'")
-        val tail = raw.substring(lockedPrefixEnd).trimStart('\'')
+        val tail = raw.substring(curLockedEnd).trimStart('\'')
         if (tail.isEmpty()) return lockedText to ""
         // Prefer the top-1 decoded candidate's reading ONLY when the entire unlocked tail
         // comes from glide strokes (full Pinyin). Any tapped letters (pure tap or mixed
@@ -272,6 +271,10 @@ object PinyinComposer : Composer {
     }
 
     internal fun segmentForLibime(text: String): String = segmentForPreview(text.lowercase())
+
+    /** Formats a live mid-glide Pinyin spelling into space-separated syllables for the preview pill. */
+    fun formatLiveGlidePreview(spelling: String): String =
+        segmentForPreview(spelling.lowercase()).replace('\'', ' ').trim()
 
     private fun segmentForPreview(text: String): String {
         if (text.isEmpty()) return ""
@@ -419,14 +422,14 @@ object PinyinComposer : Composer {
         if (!fullPinyin || buffer.isEmpty()) return emptyList()
         val lower = buffer.lowercase()
         if (STROKE_MARK in lower || (CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(lower))) return emptyList()
-        syncLockedState(lower)
-        if (lockedPrefixEnd >= lower.length) return emptyList()
-        if (lockedCount == 0) {
+        val (curLockedEnd, lockedSyllables) = activeLockFor(lower)
+        if (curLockedEnd >= lower.length) return emptyList()
+        if (lockedSyllables.isEmpty()) {
             // Use the quick strip limit so collapsed strip refreshes reuse the cached quick
             // decode instead of triggering a full expanded decode + single-char supplementation.
             return candidateInitialGroups(lower, GLIDE_STRIP_LIMIT)
         }
-        val tail = lower.substring(lockedPrefixEnd).trimStart('\'')
+        val tail = lower.substring(curLockedEnd).trimStart('\'')
         if (tail.isEmpty()) return emptyList()
         val offset = lower.length - tail.length
         val shiftedStrokes = if (enhancedDecoding) {
@@ -436,7 +439,7 @@ object PinyinComposer : Composer {
             ?.filterKeys { it >= offset }?.mapKeys { (k, _) -> k - offset }.orEmpty()
         val tailRanked = rank(tail, decodingContextWord(), shiftedStrokes, shiftedTaps, GLIDE_STRIP_LIMIT, 0, emptyList())
         val fullRanked = ranked(lower, expanded = false)
-        val lockedJoined = lockedSyllablesOf(lower).joinToString("")
+        val lockedJoined = lockedSyllables.joinToString("")
         val singleCharacters = HashMap<String, Set<String>>()
         class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
         val ranks = LinkedHashMap<String, GroupRank>()
@@ -476,6 +479,12 @@ object PinyinComposer : Composer {
                 existing.consumed = candidate.consumed
                 existing.score = candidate.score
             }
+        }
+        // Always include the literal leading syllable of the unlocked tail so the previewed
+        // next syllable is never absent from the left rail.
+        val literalNext = segmentFullPinyinDp(tail, valid).firstOrNull()?.takeIf { it in valid }
+        if (literalNext != null && literalNext !in ranks) {
+            ranks[literalNext] = GroupRank(literalNext.length, Double.NEGATIVE_INFINITY, baseIndex + tailRanked.size)
         }
         if (ranks.isEmpty()) return emptyList()
         return ranks.entries
@@ -873,10 +882,8 @@ object PinyinComposer : Composer {
         if (cut >= 0) return filtered(buffer, cut, expanded)
         val slips = rowSlipsRead(buffer)
         if (slips != buffer) return ranked(slips, expanded)
-        syncLockedState(buffer)
-        val curLockedCount = lockedCount
-        val curLockedEnd = lockedPrefixEnd
-        val lockedSyllables = lockedSyllablesOf(buffer)
+        val (curLockedEnd, lockedSyllables) = activeLockFor(buffer)
+        val curLockedCount = lockedSyllables.size
         val context = decodingContextWord()
         val strokes = if (enhancedDecoding) glideStrokes.filter { it.start >= curLockedEnd && it.matches(buffer) } else emptyList()
         val taps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == buffer }
@@ -1521,24 +1528,28 @@ object PinyinComposer : Composer {
 
     val lockedSyllableCount: Int get() = lockedCount
 
-    private fun syncLockedState(buffer: String) {
-        if (lockedCount <= 0) return
-        if (lockedPrefixEnd <= 0 || lockedPrefixEnd > buffer.length) {
-            clearLockedSyllables()
-            return
-        }
-        val prefix = buffer.substring(0, lockedPrefixEnd).trimEnd('\'')
+    /**
+     * Pure read-only check of whether the current lock cursor applies to [buffer].
+     * Unlike [syncLockedState], this never mutates [lockedCount] or [lockedPrefixEnd],
+     * so an in-flight background decode for an older buffer can never wipe out a newer lock.
+     */
+    private fun activeLockFor(buffer: String): Pair<Int, List<String>> {
+        val count = lockedCount
+        val end = lockedPrefixEnd
+        if (count <= 0 || end <= 0 || end > buffer.length) return 0 to emptyList()
+        val prefix = buffer.substring(0, end).trimEnd('\'')
         val parts = if (prefix.isEmpty()) emptyList() else prefix.split('\'')
-        if (parts.size != lockedCount || parts.any { it.isEmpty() || it !in PinyinSyllables.valid }) {
-            clearLockedSyllables()
+        if (parts.size != count || parts.any { it.isEmpty() || it !in PinyinSyllables.valid }) {
+            return 0 to emptyList()
         }
+        return end to parts
     }
 
-    private fun lockedSyllablesOf(buffer: String): List<String> {
-        syncLockedState(buffer)
-        if (lockedCount <= 0) return emptyList()
-        val prefix = buffer.substring(0, lockedPrefixEnd).trimEnd('\'')
-        return if (prefix.isEmpty()) emptyList() else prefix.split('\'')
+    private fun syncLockedState(buffer: String) {
+        if (lockedCount <= 0) return
+        if (activeLockFor(buffer).second.isEmpty()) {
+            clearLockedSyllables()
+        }
     }
 
     fun clearLockedSyllables() {

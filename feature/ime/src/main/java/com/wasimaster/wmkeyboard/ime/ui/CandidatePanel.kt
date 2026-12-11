@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wasimaster.wmkeyboard.core.icons.symbols.automirrored.outlined.Backspace
 import com.wasimaster.wmkeyboard.core.input.composer.CandidateAdjustment
+import com.wasimaster.wmkeyboard.core.feedback.KeySoundRole
+import com.wasimaster.wmkeyboard.core.feedback.KeySoundTarget
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinComposer
 import com.wasimaster.wmkeyboard.ime.KeyboardUiState
 import com.wasimaster.wmkeyboard.ime.R
@@ -83,14 +85,23 @@ internal fun PinyinComposingPreviewBar(
     surfaceColor: Color,
     earLeftDp: Int = 0,
     topLeftConvexDp: Int = 0,
+    liveGlideWord: String = "",
     modifier: Modifier = Modifier,
 ) {
     if (state.composer !== PinyinComposer || !PinyinComposer.fullPinyin) return
     val fallback = state.composingPreview
-    if (fallback.isEmpty()) return
+    val liveGlide = remember(liveGlideWord) {
+        if (liveGlideWord.isNotEmpty()) PinyinComposer.formatLiveGlidePreview(liveGlideWord) else ""
+    }
+    if (fallback.isEmpty() && liveGlide.isEmpty()) return
     val staged = state.composingStagedHanzi
     val locked = state.composingLockedPrefix.replace('\'', ' ').trim()
-    val unlocked = state.composingUnlockedSuffix.replace('\'', ' ').trim()
+    val baseUnlocked = state.composingUnlockedSuffix.replace('\'', ' ').trim()
+    val unlocked = when {
+        liveGlide.isEmpty() -> baseUnlocked
+        baseUnlocked.isEmpty() -> liveGlide
+        else -> "$baseUnlocked $liveGlide"
+    }
     val fallbackText = fallback.replace('\'', ' ').trim()
     val startInset = when {
         earLeftDp > 0 -> earLeftDp.dp + 4.dp
@@ -305,14 +316,17 @@ internal fun CandidatePanelBody(
         return
     }
     val scope = rememberCoroutineScope()
+    val roleFeedback = LocalKeyRoleFeedback.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth().height(keyRowsHeight(state))) {
             if (showLeftRail) {
                 Column(Modifier.width(CandidateRailWidth).fillMaxHeight().padding(horizontal = 3.dp)) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                        syllables.forEach { syllable ->
-                            CandidateReadingFilter(syllable, selected = false) {
-                                onPickReading(syllable)
+                    key(state.lockedSyllableCount, state.composingLockedPrefix) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            syllables.forEach { syllable ->
+                                CandidateReadingFilter(syllable, selected = false) {
+                                    onPickReading(syllable)
+                                }
                             }
                         }
                     }
@@ -369,6 +383,7 @@ internal fun CandidatePanelBody(
                         background = actionBg.copy(alpha = 0.9f),
                         enabled = true,
                         onClick = {
+                            roleFeedback(KeySoundTarget.of(KeySoundRole.DELETE))
                             if (state.lockedSyllableCount > 0) onPickReading("") else onBackspace()
                         },
                     ) {
@@ -385,7 +400,10 @@ internal fun CandidatePanelBody(
                         background = MaterialTheme.colorScheme.primaryContainer,
                         cornerRadius = 18.dp,
                         enabled = true,
-                        onClick = onEnter,
+                        onClick = {
+                            roleFeedback(KeySoundTarget.of(KeySoundRole.ENTER))
+                            onEnter()
+                        },
                     ) {
                         ReturnArrowGlyph(color = MaterialTheme.colorScheme.onPrimaryContainer)
                     }
