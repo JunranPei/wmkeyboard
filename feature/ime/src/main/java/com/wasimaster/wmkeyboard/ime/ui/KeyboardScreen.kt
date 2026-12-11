@@ -4616,6 +4616,7 @@ private fun TopBar(
     val openersAtRest = !suggestionsFirst && atSentenceStart &&
         state.fieldKind != FieldKind.EMAIL &&
         state.composingPreview.isEmpty() && state.glideWord == null &&
+        state.livePinyinGlidePreview.isEmpty() &&
         (state.suggestions.isNotEmpty() || state.emojiSuggestions.isNotEmpty())
     val hasSuggestions =
         (!openersAtRest && (state.suggestions.isNotEmpty() || state.emojiSuggestions.isNotEmpty())) ||
@@ -4677,7 +4678,7 @@ private fun TopBar(
         recentStackShown(state) ||
         // A Chinese reading kept out of the field (#973) is drawn here and
         // nowhere else, so it holds the row even before a candidate is found.
-        (state.composingPreview.isNotEmpty() && state.readingInKeyboard())
+        ((state.composingPreview.isNotEmpty() || state.livePinyinGlidePreview.isNotEmpty()) && state.readingInKeyboard())
     // The emoji panel is already all emojis — showing the row too would be
     // redundant, so opening the panel folds the row away.
     //
