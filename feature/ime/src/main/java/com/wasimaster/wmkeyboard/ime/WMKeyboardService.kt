@@ -40337,7 +40337,17 @@ open class WMKeyboardService : InputMethodService() {
                 if (currentState.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding) {
                     val liveSpelling = reading.words.first()
                     if (currentState.livePinyinGlidePreview != liveSpelling) {
-                        _uiState.update { it.copy(livePinyinGlidePreview = liveSpelling) }
+                        val previewBuffer = composing.toString() + liveSpelling
+                        val liveCands = onTypingLane {
+                            PinyinComposer.candidates(previewBuffer, PinyinComposer.quickCandidateLimit)
+                        }
+                        if (request.generation != gestureGeneration.get()) continue
+                        _uiState.update {
+                            it.copy(
+                                livePinyinGlidePreview = liveSpelling,
+                                suggestions = liveCands,
+                            )
+                        }
                     }
                     continue
                 }
@@ -40584,7 +40594,7 @@ open class WMKeyboardService : InputMethodService() {
      * and only a lift retires them, so they go the way a cancel's do.
      */
     private fun retireUnglidedStroke(state: KeyboardUiState) {
-        if (state.glideWord != null || state.glideChoices.isNotEmpty() || previewChain.isNotEmpty()) cancelGlide()
+        if (state.glideWord != null || state.livePinyinGlidePreview.isNotEmpty() || state.glideChoices.isNotEmpty() || previewChain.isNotEmpty()) cancelGlide()
     }
 
     /**
@@ -40599,7 +40609,7 @@ open class WMKeyboardService : InputMethodService() {
     private fun retireStaleGlidePreview() {
         val state = _uiState.value
         if (keysTouched) return
-        if (state.glideWord == null && state.glideChoices.isEmpty() && previewChain.isEmpty()) return
+        if (state.glideWord == null && state.livePinyinGlidePreview.isEmpty() && state.glideChoices.isEmpty() && previewChain.isEmpty()) return
         gestureGeneration.incrementAndGet()
         clearGlidePreview()
     }
