@@ -285,4 +285,26 @@ class PinyinSyllableGlideDecoderTest {
             CjkConfig.pinyinDecodingMode = prevMode
         }
     }
+
+    @Test
+    fun shapeChannelAndEndpointAnchoringHandleShiftedScaledSwipes() {
+        for (target in listOf("nihao", "zhongguo")) {
+            val (rawX, rawY) = swipePath(target, cornerCut = 0.05f)
+            val mx = rawX.average().toFloat()
+            val my = rawY.average().toFloat()
+            val xs = FloatArray(rawX.size) { mx + (rawX[it] - mx) * 0.90f + 0.22f * keyWidth }
+            val ys = FloatArray(rawY.size) { my + (rawY[it] - my) * 0.90f + 0.15f * keyWidth }
+            val res = PinyinSyllableGlideDecoder.decode(
+                xs = xs,
+                ys = ys,
+                keyCenters = qwerty,
+                keyWidthPx = keyWidth,
+                limit = 16,
+                preview = false,
+                rescoreWithLibime = false,
+            )
+            assertTrue("Expected shifted/scaled $target in top 6, got ${res.take(6).map { it.spelling }}",
+                target in res.take(6).map { it.spelling })
+        }
+    }
 }

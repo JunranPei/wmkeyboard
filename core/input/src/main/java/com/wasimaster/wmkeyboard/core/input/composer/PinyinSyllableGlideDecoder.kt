@@ -41,6 +41,11 @@ object PinyinSyllableGlideDecoder {
     private const val BOUNDARY_REPEAT_COST = 0.20f
     private const val END_TAIL_WEIGHT = 1.20f
     private const val START_HEAD_WEIGHT = 0.90f
+    private const val START_ANCHOR_WEIGHT = 0.40f
+    private const val END_ANCHOR_WEIGHT = 0.40f
+    private const val CORNER_BONUS = 0.22f
+    private const val SHAPE_SAMPLES = 24
+    private const val SHAPE_WEIGHT = 0.65
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
     private const val MAX_EDGES_PER_START_SYLLABLE = 2
@@ -225,8 +230,20 @@ object PinyinSyllableGlideDecoder {
             }
         }
 
-        // 2. Precompute point-to-key costs (with a small direct-hit dead zone so collinear keys
-        //    passed squarely are not penalized by discrete resampling offset) and cumulative corner turns.
+        // 2. Precompute corner sharpness (turning-angle anchor bonus) and point-to-key costs.
+        val cornerSharpness = FloatArray(numSamples)
+        for (t in 2 until numSamples - 2) {
+            val ax = sx[t] - sx[t - 2]
+            val ay = sy[t] - sy[t - 2]
+            val bx = sx[t + 2] - sx[t]
+            val by = sy[t + 2] - sy[t]
+            val la = sqrt(ax * ax + ay * ay)
+            val lb = sqrt(bx * bx + by * by)
+            if (la > 1e-4f && lb > 1e-4f) {
+                val cosTheta = (ax * bx + ay * by) / (la * lb)
+                cornerSharpness[t] = ((0.65f - cosTheta) / 0.65f).coerceIn(0f, 1f)
+            }
+        }
         val invTwoSigma2 = 1f / (2f * SIGMA * SIGMA)
         val pointCost = Array(26) { c ->
             FloatArray(numSamples) { t ->
@@ -389,7 +406,7 @@ object PinyinSyllableGlideDecoder {
                         if (cand < best) best = cand
                     }
                     if (best < 1e8f) {
-                        val total = best + loc
+                        val total = (best + loc - CORNER_BONUS * cornerSharpness[t]).coerceAtLeast(0f)
                         nextRow[t] = total
                         if (t < newMin) newMin = t
                         if (t > newMax) newMax = t
@@ -456,12 +473,14 @@ object PinyinSyllableGlideDecoder {
         val bestCostAt = FloatArray(numSamples) { Float.POSITIVE_INFINITY }
         val beamMargin = 4.5f
 
-        // Seed starting syllables near t = 0 (allow slight start jitter up to 3 samples).
+        // Seed starting syllables near t = 0 (allow slight start jitter up to 3 samples,
+        // with extra start-key anchoring at t = 0 since initial touch accuracy is highest).
         val maxStartT = min(3, numSamples - 1)
         for (t0 in 0..maxStartT) {
             val headCost = START_HEAD_WEIGHT * t0 * stepArc
             for (edge in edgesFrom[t0]) {
-                val total = headCost + edge.cost + SYLLABLE_PENALTY
+                val startAnchor = START_ANCHOR_WEIGHT * pointCost[edge.firstChar][0]
+                val total = headCost + startAnchor + edge.cost + SYLLABLE_PENALTY
                 if (total <= bestCostAt[edge.tEnd] + beamMargin) {
                     if (total < bestCostAt[edge.tEnd]) bestCostAt[edge.tEnd] = total
                     beams[edge.tEnd].add(BeamState(edge.tEnd, edge.lastChar, total, edge.syllable, null, 1))
@@ -487,7 +506,8 @@ object PinyinSyllableGlideDecoder {
                 if (!seenKey.add(st.fullSpelling)) continue
                 if (pruned.size < beamWidth) pruned.add(st)
                 if (t >= minEndT) {
-                    finished.add(BeamState(st.tEnd, st.lastChar, st.cost + tailCost, st.syllable, st.prev, st.sylCount, st.fullSpelling))
+                    val endAnchor = END_ANCHOR_WEIGHT * pointCost[st.lastChar][numSamples - 1]
+                    finished.add(BeamState(st.tEnd, st.lastChar, st.cost + tailCost + endAnchor, st.syllable, st.prev, st.sylCount, st.fullSpelling))
                 }
                 if (++kept >= keepLimit) break
             }
@@ -546,7 +566,7 @@ object PinyinSyllableGlideDecoder {
                                     vowelDirPen += 2.0f
                                 }
                             }
-                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen + vowelDirPen).coerceAtLeast(0f)
+                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen + vowelDirPen - CORNER_BONUS * cornerSharpness[tNext]).coerceAtLeast(0f)
                         }
                         if (transCost > 8.5f) continue
                         val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY
@@ -586,26 +606,106 @@ object PinyinSyllableGlideDecoder {
             if (geoBest.size >= rescorePool) break
         }
 
-        if (!rescoreWithLibime || !LibimePinyin.available || geoBest.size <= 1) {
-            return geoBest.take(limit)
+        // 5. SHARK2 scale- & translation-invariant Shape Channel on top-K geometric candidates,
+        //    combined with LibIME full-sentence LM score (with arc-length attenuated multi-syllable bonus).
+        val drawnShape = normalizeShape(sx, sy, SHAPE_SAMPLES)
+        fun shapeDistance(spelling: String): Double {
+            if (drawnShape == null || spelling.length < 2) return 0.0
+            val idealX = FloatArray(spelling.length)
+            val idealY = FloatArray(spelling.length)
+            var count = 0
+            for (ch in spelling) {
+                val idx = ch - 'a'
+                if (idx !in 0..25 || kx[idx].isNaN()) return 0.0
+                if (count == 0 || idealX[count - 1] != kx[idx] || idealY[count - 1] != ky[idx]) {
+                    idealX[count] = kx[idx]
+                    idealY[count] = ky[idx]
+                    count++
+                }
+            }
+            if (count < 2) return 0.0
+            val idealShape = normalizeShape(idealX.copyOf(count), idealY.copyOf(count), SHAPE_SAMPLES) ?: return 0.0
+            var sum = 0.0
+            for (i in 0 until SHAPE_SAMPLES) {
+                val dx = drawnShape.first[i] - idealShape.first[i]
+                val dy = drawnShape.second[i] - idealShape.second[i]
+                sum += sqrt((dx * dx + dy * dy).toDouble())
+            }
+            return sum / SHAPE_SAMPLES
         }
 
-        // 5. Rescore top geometric candidates with LibIME full-sentence LM score.
-        // Keep geometric evidence dominant over unigram frequency gaps so exact single-syllable
-        // swipes (e.g. se, te, fa, qiao, chuang) are not pulled to higher-frequency neighbors
-        // (de, ye, ta, qidao, chufang), while real multi-syllable sentences still outrank ties.
+        if (!rescoreWithLibime || !LibimePinyin.available || geoBest.size <= 1) {
+            if (drawnShape == null || geoBest.size <= 1) return geoBest.take(limit)
+            return geoBest.map { cand ->
+                cand.copy(score = -cand.geoCost - SHAPE_WEIGHT * shapeDistance(cand.spelling))
+            }.sortedByDescending { it.score }.take(limit)
+        }
+
+        // Attenuate multi-syllable LM bonus on short strokes (totalArc < 7 key-widths) so high-frequency
+        // 2-char words (e.g. 属于, 里欧) do not override true 1-syllable swipes (shu, lou, er).
+        val arcScale = ((totalArc - 2.5f) / 4.5f).coerceIn(0.25f, 1.0f).toDouble()
         val rescored = geoBest.map { cand ->
             val joined = cand.syllables.joinToString("'")
             val lmScore = LibimePinyin.sentenceScore(joined, context)
+            val shapePen = SHAPE_WEIGHT * shapeDistance(cand.spelling)
             val combined = if (lmScore != null && lmScore.isFinite()) {
-                val balancedLm = lmScore + 2.2 * cand.syllables.size
-                -2.40 * cand.geoCost + 0.35 * balancedLm
+                val sylBonus = 2.2 + 2.2 * arcScale * (cand.syllables.size - 1)
+                val balancedLm = lmScore + sylBonus
+                -2.40 * cand.geoCost - shapePen + 0.35 * balancedLm
             } else {
-                -2.40 * cand.geoCost - 18.0
+                -2.40 * cand.geoCost - shapePen - 18.0
             }
             cand.copy(score = combined)
         }.sortedByDescending { it.score }
 
         return rescored.take(limit)
+    }
+
+    /** Resamples a polyline to [n] arc-uniform points, centered at (0,0) with unit RMS radius (SHARK2). */
+    private fun normalizeShape(xs: FloatArray, ys: FloatArray, n: Int): Pair<FloatArray, FloatArray>? {
+        val m = xs.size
+        if (m < 2 || n < 2) return null
+        val cum = FloatArray(m)
+        for (i in 1 until m) {
+            val dx = xs[i] - xs[i - 1]
+            val dy = ys[i] - ys[i - 1]
+            cum[i] = cum[i - 1] + sqrt(dx * dx + dy * dy)
+        }
+        val total = cum[m - 1]
+        if (total < 1e-4f) return null
+        val rx = FloatArray(n)
+        val ry = FloatArray(n)
+        val step = total / (n - 1)
+        var raw = 0
+        var sumX = 0f
+        var sumY = 0f
+        for (i in 0 until n) {
+            val target = i * step
+            while (raw < m - 2 && cum[raw + 1] < target) raw++
+            val seg = cum[raw + 1] - cum[raw]
+            val frac = if (seg > 1e-6f) ((target - cum[raw]) / seg).coerceIn(0f, 1f) else 0f
+            val px = xs[raw] + frac * (xs[raw + 1] - xs[raw])
+            val py = ys[raw] + frac * (ys[raw + 1] - ys[raw])
+            rx[i] = px
+            ry[i] = py
+            sumX += px
+            sumY += py
+        }
+        val mx = sumX / n
+        val my = sumY / n
+        var sumR2 = 0f
+        for (i in 0 until n) {
+            rx[i] -= mx
+            ry[i] -= my
+            sumR2 += rx[i] * rx[i] + ry[i] * ry[i]
+        }
+        val rms = sqrt(sumR2 / n)
+        if (rms < 1e-4f) return null
+        val inv = 1f / rms
+        for (i in 0 until n) {
+            rx[i] *= inv
+            ry[i] *= inv
+        }
+        return rx to ry
     }
 }

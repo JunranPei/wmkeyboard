@@ -39092,8 +39092,10 @@ open class WMKeyboardService : InputMethodService() {
         val xs = FloatArray(points.size) { points[it].x }
         val ys = FloatArray(points.size) { points[it].y }
         val ts = LongArray(points.size) { points[it].t }
+        val adapt = _uiState.value.settings.suggestionStrip.adaptToTaps && !tapOffsets.isEmpty()
+        val effectiveKeys = if (adapt) tapOffsets.shifted(keys, keyWidth = keyWidthPx) else keys
         val centers = HashMap<Char, Pair<Float, Float>>(32)
-        for (k in keys) {
+        for (k in effectiveKeys) {
             if (k.codePoint in 'a'.code..'z'.code || k.codePoint in 'A'.code..'Z'.code) {
                 centers[k.codePoint.toChar().lowercaseChar()] = k.x to k.y
             }
