@@ -12,8 +12,8 @@ import kotlin.math.abs
 /**
  * Handles gestures on the 🌐 language key:
  * - Quick flick (when [mode] is active and the picker has not opened): switches directly to prev/next layout.
- * - Hold until the language picker opens, then drag left/right: scrubs the highlighted language in real time
- *   and commits the highlighted language on release.
+ * - Hold until the language picker opens, then drag left/right or up/down: scrubs the highlighted language
+ *   in real time and commits the highlighted language on release.
  * Ordinary taps and holds without dragging pass through unchanged.
  */
 internal fun Modifier.languageKeySwipe(
@@ -32,12 +32,14 @@ internal fun Modifier.languageKeySwipe(
     return pointerInput(mode, layouts, current, anchor) {
         val threshold = maxOf(viewConfiguration.touchSlop * 2f, 26.dp.toPx())
         val touchSlop = viewConfiguration.touchSlop
-        val pickerStepPx = 44.dp.toPx()
+        val pickerStepPx = 40.dp.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             var direction = 0
             var pickerDragging = false
             var pickerAnchorX = down.position.x
+            var pickerAnchorY = down.position.y
+            var pickerVertical = false
             var pickerStartIndex = 0
             var pickerIndex = 0
             var pickerMoved = false
@@ -48,18 +50,22 @@ internal fun Modifier.languageKeySwipe(
                 if (!pickerDragging && direction == 0 && isPickerOpen()) {
                     pickerDragging = true
                     pickerAnchorX = change.position.x
+                    pickerAnchorY = change.position.y
                     pickerStartIndex = (layouts.indexOf(current).takeIf { it >= 0 }
                         ?: anchor?.let(layouts::indexOf)?.takeIf { it >= 0 } ?: 0)
                     pickerIndex = pickerStartIndex
                 }
                 if (pickerDragging) {
                     val dx = change.position.x - pickerAnchorX
-                    if (!pickerMoved && abs(dx) >= touchSlop) {
+                    val dy = change.position.y - pickerAnchorY
+                    if (!pickerMoved && (abs(dx) >= touchSlop || abs(dy) >= touchSlop)) {
                         pickerMoved = true
+                        pickerVertical = abs(dy) > abs(dx)
                         onPickerHighlight(pickerIndex)
                     }
                     if (pickerMoved) {
-                        val nextIndex = (pickerStartIndex + (dx / pickerStepPx).toInt()).coerceIn(0, layouts.lastIndex)
+                        val delta = if (pickerVertical) dy else dx
+                        val nextIndex = (pickerStartIndex + (delta / pickerStepPx).toInt()).coerceIn(0, layouts.lastIndex)
                         if (nextIndex != pickerIndex) {
                             pickerIndex = nextIndex
                             onPickerHighlight(pickerIndex)

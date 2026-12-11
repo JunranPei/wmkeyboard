@@ -175,4 +175,76 @@ class PinyinSyllableGlideDecoderTest {
         assertTrue("Expected wang #1 with velocity profile, got ${results.take(4).map { it.spelling }}",
             results.isNotEmpty() && results[0].spelling == "wang")
     }
+
+    @Test
+    fun erAndCurvedNianDoNotOverSplit() {
+        val erResults = decodeSpelling("er", cornerCut = 0f)
+        assertTrue("Expected er #1 (not e+er), got ${erResults.take(5).map { it.syllables }}",
+            erResults.isNotEmpty() && erResults[0].syllables == listOf("er"))
+
+        val cleanNian = decodeSpelling("nian", cornerCut = 0f)
+        assertTrue("Expected clean nian #1 as single syllable, got ${cleanNian.take(4).map { it.syllables }}",
+            cleanNian.isNotEmpty() && cleanNian[0].syllables == listOf("nian"))
+
+        // Simulate a natural curved thumb swipe on n -> i -> a -> n where i -> a bows downward by 0.6 key-widths:
+        // nian must NOT be evicted by the shorter prefix ni or split into ni + an.
+        val (nX, nY) = qwerty.getValue('n')
+        val (iX, iY) = qwerty.getValue('i')
+        val (aX, aY) = qwerty.getValue('a')
+        val xs = ArrayList<Float>()
+        val ys = ArrayList<Float>()
+        for (s in 0..8) {
+            val f = s / 8f
+            xs.add(nX + (iX - nX) * f)
+            ys.add(nY + (iY - nY) * f)
+        }
+        for (s in 1..12) {
+            val f = s / 12f
+            val bow = kotlin.math.sin(f * Math.PI).toFloat() * 0.6f * keyWidth
+            xs.add(iX + (aX - iX) * f)
+            ys.add(iY + (aY - iY) * f + bow)
+        }
+        for (s in 1..10) {
+            val f = s / 10f
+            xs.add(aX + (nX - aX) * f)
+            ys.add(aY + (nY - aY) * f)
+        }
+        val nianResults = PinyinSyllableGlideDecoder.decode(
+            xs = xs.toFloatArray(),
+            ys = ys.toFloatArray(),
+            keyCenters = qwerty,
+            keyWidthPx = keyWidth,
+            limit = 8,
+            preview = false,
+            rescoreWithLibime = false,
+        )
+        val nianIdx = nianResults.indexOfFirst { it.syllables == listOf("nian") }
+        val niAnIdx = nianResults.indexOfFirst { it.syllables == listOf("ni", "an") }
+        assertTrue("Expected curved nian in top 4 ahead of ni+an, got ${nianResults.take(6).map { it.syllables }}",
+            nianIdx in 0..3 && (niAnIdx < 0 || nianIdx < niAnIdx))
+    }
+
+    @Test
+    fun previewKeepsTappedInitialsLiteralWhenMixedWithGlide() {
+        val prevDouble = CjkConfig.doublePinyin
+        val prevMode = CjkConfig.pinyinDecodingMode
+        CjkConfig.doublePinyin = DoublePinyinScheme.OFF
+        CjkConfig.pinyinDecodingMode = PinyinDecodingMode.LIBIME
+        PinyinComposer.clearLockedSyllables()
+        PinyinComposer.clearGlideStrokes()
+        try {
+            // Glide "nihao" then tap "d": preview must stay "ni'hao'd", never auto-expanding "d".
+            PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(0, "nihao", emptyList()))
+            assertEquals("ni'hao'd", PinyinComposer.previewParts("nihaod").second)
+            PinyinComposer.clearGlideStrokes()
+            // Tap "d" then glide "nihao": preview must stay "d'ni'hao", never auto-expanding "d".
+            PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(1, "nihao", emptyList()))
+            assertEquals("d'ni'hao", PinyinComposer.previewParts("dnihao").second)
+        } finally {
+            PinyinComposer.clearGlideStrokes()
+            PinyinComposer.clearLockedSyllables()
+            CjkConfig.doublePinyin = prevDouble
+            CjkConfig.pinyinDecodingMode = prevMode
+        }
+    }
 }

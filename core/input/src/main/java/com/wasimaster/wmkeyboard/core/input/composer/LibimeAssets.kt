@@ -34,6 +34,13 @@ object LibimeAssets {
                 }
                 return file
             }
+            if (HanLevels.table.isEmpty) {
+                runCatching {
+                    context.assets.open("dictionaries/han_levels.txt").bufferedReader().useLines {
+                        HanLevels.table = HanLevels.parse(it)
+                    }
+                }
+            }
             val model = data("zh_CN.lm", "3588b3942c8fd62e1a6bd3bae8c7cadc0faf928c175b245224ed475862218387")
             val dictionary = data("sc.dict", "38b9ca9a350b68fb3c4dd1028ccb9a4f4fb9a14d01a6a71839aa074bdd34ef10")
             LibimePinyin.initialize(model, dictionary).also {

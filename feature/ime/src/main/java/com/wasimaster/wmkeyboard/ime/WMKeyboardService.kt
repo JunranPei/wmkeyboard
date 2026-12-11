@@ -29279,6 +29279,13 @@ open class WMKeyboardService : InputMethodService() {
                     PinyinSyllables.install(PinyinSyllables.parse(it))
                 }
             }
+            if (HanLevels.table.isEmpty) {
+                runCatching {
+                    assets.open("dictionaries/han_levels.txt").bufferedReader().useLines {
+                        HanLevels.table = HanLevels.parse(it)
+                    }
+                }
+            }
             if (CjkConfig.pinyinDecodingMode == PinyinDecodingMode.LIBIME) {
                 LibimeAssets.initialize(this@WMKeyboardService)
             }

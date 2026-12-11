@@ -28,10 +28,10 @@ object HanLevels {
         val isEmpty: Boolean get() = points.isEmpty()
 
         /** The same table on the decoder's side of the JNI line; 0 when empty. */
-        internal val handle: Long = if (points.isEmpty()) 0L else CjkNative.levelsOpen(points, levels)
-
-        init {
-            if (handle != 0L) NativeHandles.track(this, handle, CjkNative::levelsClose)
+        internal val handle: Long by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+            if (points.isEmpty()) 0L else CjkNative.levelsOpen(points, levels).also {
+                if (it != 0L) NativeHandles.track(this, it, CjkNative::levelsClose)
+            }
         }
 
         /** 1, 2 or 3; 0 for a character the table does not list. */

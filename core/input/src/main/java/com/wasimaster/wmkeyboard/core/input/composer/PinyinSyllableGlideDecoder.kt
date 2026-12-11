@@ -334,7 +334,8 @@ object PinyinSyllableGlideDecoder {
                     }
                 }
                 val list = edgesFrom[t0]
-                if (bestT1 >= 0 && bestC1 <= MAX_EDGE_COST) {
+                val maxEdgeCost = MAX_EDGE_COST + 1.8f * (syl.length - 2).coerceAtLeast(0)
+                if (bestT1 >= 0 && bestC1 <= maxEdgeCost) {
                     list.add(SylEdge(t0, bestT1, syl, firstChar, prevChar, bestC1))
                     if (maxEdges > 1) {
                         var bestT2 = -1
@@ -349,7 +350,7 @@ object PinyinSyllableGlideDecoder {
                                 bestT2 = t
                             }
                         }
-                        if (bestT2 >= 0 && bestC2 <= MAX_EDGE_COST && bestC2 <= bestC1 + 2.5f) {
+                        if (bestT2 >= 0 && bestC2 <= maxEdgeCost && bestC2 <= bestC1 + 2.5f) {
                             list.add(SylEdge(t0, bestT2, syl, firstChar, prevChar, bestC2))
                         }
                     }
@@ -417,12 +418,14 @@ object PinyinSyllableGlideDecoder {
             }
             val list = edgesFrom[t0]
             if (list.size > 1) {
-                list.sortBy { it.cost }
-                val cutoff = list[0].cost + 3.8f
-                var keep = 0
-                val maxKeep = min(list.size, 32)
-                while (keep < maxKeep && list[keep].cost <= cutoff) keep++
-                if (keep < list.size) list.subList(keep, list.size).clear()
+                val baseCost = list.minOf { it.cost }
+                // Allow longer syllables (e.g. nian, wang, zhuang) proportionally more cumulative
+                // trajectory budget so a short 2-letter prefix (e.g. ni) cannot evict them.
+                list.removeAll { it.cost > baseCost + 3.8f + 1.5f * (it.syllable.length - 2).coerceAtLeast(0) }
+                if (list.size > 40) {
+                    list.sortBy { it.cost - 0.6f * (it.syllable.length - 2).coerceAtLeast(0) }
+                    list.subList(40, list.size).clear()
+                }
             }
         }
 
@@ -516,9 +519,15 @@ object PinyinSyllableGlideDecoder {
                                 BOUNDARY_REPEAT_COST + 0.15f
                             }
                         } else {
+                            // Prevent splitting a single syllable on a near-zero displacement vowel repeat
+                            // (e.g. er -> e + er, hen -> he + en) while the finger is still on the same key.
+                            if (isVowelStart && edge.firstChar == st.lastChar && st.syllable.length == 1 && actual < 0.65f) {
+                                continue
+                            }
                             val ideal = keyDist[st.lastChar][edge.firstChar]
                             val vPen = if (velCost != null) velCost[tNext] else 0f
-                            (travelCost(actual, ideal) + chordPen + vPen).coerceAtLeast(0f)
+                            val vowelRepeatPen = if (isVowelStart && edge.firstChar == st.lastChar && actual < 0.65f) 1.8f else 0f
+                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen).coerceAtLeast(0f)
                         }
                         if (transCost > 8.5f) continue
                         val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY

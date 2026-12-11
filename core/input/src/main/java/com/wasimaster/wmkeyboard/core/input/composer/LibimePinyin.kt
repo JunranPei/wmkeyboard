@@ -110,14 +110,19 @@ object LibimePinyin {
     private const val MAX_PER_PREFIX_SPAN = 8
 
     private fun hanTier(text: String): Int {
+        if (text.isEmpty()) return 1
+        val cp = text.codePointAt(0)
         val table = HanLevels.table
-        if (table.isEmpty || text.isEmpty()) return 1
-        return when (table.levelOf(text.codePointAt(0))) {
-            1 -> 1
-            2 -> 2
-            3 -> 3
-            else -> 4
+        if (!table.isEmpty) {
+            return when (table.levelOf(cp)) {
+                1 -> 1
+                2 -> 2
+                3 -> 3
+                else -> 4
+            }
         }
+        // Fallback if HanLevels has not loaded yet: keep standard CJK BMP above Ext-A/B+ rare chars (e.g. 䒤 U+44A4).
+        return if (cp in 0x4E00..0x9FFF) 1 else 4
     }
 
     private fun matchesLockedPrefix(reading: String, lockedSyllables: List<String>): Boolean {

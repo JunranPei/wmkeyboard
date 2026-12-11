@@ -188,26 +188,32 @@ object PinyinComposer : Composer {
         val lockedText = locked.joinToString("'")
         val tail = raw.substring(lockedPrefixEnd).trimStart('\'')
         if (tail.isEmpty()) return lockedText to ""
-        // Prefer the top-1 decoded candidate's reading ONLY when it covers the entire buffer
-        // (so a 1-syllable prefix candidate never hides the remaining syllables in the preview),
-        // and never auto-expand an unfinished tapped initial/syllable (e.g. "d" stays "d").
-        val hasGlide = enhancedDecoding && glideStrokes.any { it.matches(raw) }
-        val topCand = ranked(raw, expanded = false).firstOrNull { !it.special }
-        val topReading = if (topCand != null && topCand.consumed >= raw.length && topCand.remainder.isNullOrEmpty()) {
-            topCand.reading
+        // Prefer the top-1 decoded candidate's reading ONLY when the entire unlocked tail
+        // comes from glide strokes (full Pinyin). Any tapped letters (pure tap or mixed
+        // tap + glide, before or after a glide) stay literal until the user picks a syllable/word.
+        val matchingStrokes = if (enhancedDecoding) glideStrokes.filter { it.matches(raw) } else emptyList()
+        val tailOffset = raw.length - tail.length
+        val tailFullyGlided = matchingStrokes.isNotEmpty() && (tailOffset until raw.length).all { idx ->
+            raw[idx] == '\'' || matchingStrokes.any { idx in it.start until it.end }
+        }
+        val tailReading = if (tailFullyGlided) {
+            val topCand = ranked(raw, expanded = false).firstOrNull { !it.special }
+            val topReading = if (topCand != null && topCand.consumed >= raw.length && topCand.remainder.isNullOrEmpty()) {
+                topCand.reading
+            } else {
+                ""
+            }
+            val lockedJoined = locked.joinToString("")
+            if (lockedJoined.isNotEmpty() && topReading.startsWith(lockedJoined)) {
+                topReading.substring(lockedJoined.length)
+            } else if (lockedJoined.isEmpty()) {
+                topReading
+            } else {
+                ""
+            }
         } else {
             ""
         }
-        val lockedJoined = locked.joinToString("")
-        val rawTailReading = if (lockedJoined.isNotEmpty() && topReading.startsWith(lockedJoined)) {
-            topReading.substring(lockedJoined.length)
-        } else if (lockedJoined.isEmpty()) {
-            topReading
-        } else {
-            ""
-        }
-        val cleanTailLen = tail.count { it != '\'' }
-        val tailReading = if (!hasGlide && rawTailReading.length > cleanTailLen) "" else rawTailReading
         val segmentedTail = segmentForPreview(tailReading.ifEmpty { tail })
         return lockedText to segmentedTail
     }
@@ -1317,14 +1323,18 @@ object PinyinComposer : Composer {
     }
 
     private fun hanTier(source: String): Int {
+        if (source.isEmpty()) return 1
+        val cp = source.codePointAt(0)
         val table = HanLevels.table
-        if (table.isEmpty || source.isEmpty()) return 1
-        return when (table.levelOf(source.codePointAt(0))) {
-            1 -> 1
-            2 -> 2
-            3 -> 3
-            else -> 4
+        if (!table.isEmpty) {
+            return when (table.levelOf(cp)) {
+                1 -> 1
+                2 -> 2
+                3 -> 3
+                else -> 4
+            }
         }
+        return if (cp in 0x4E00..0x9FFF) 1 else 4
     }
 
     /**
