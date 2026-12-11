@@ -36,7 +36,7 @@ object PinyinSyllableGlideDecoder {
     private const val CHORD_DEV_WEIGHT = 2.40f
     private const val CHORD_DEV_TOLERANCE = 0.28f
     private const val SYLLABLE_PENALTY = 0.55f
-    private const val SINGLE_LETTER_SYL_EXTRA = 0.70f
+    private const val SINGLE_LETTER_SYL_EXTRA = 0.25f
     private const val LETTER_MATCH_BONUS = 0.0f
     private const val BOUNDARY_REPEAT_COST = 0.20f
     private const val END_TAIL_WEIGHT = 1.20f
@@ -44,10 +44,13 @@ object PinyinSyllableGlideDecoder {
     private const val START_ANCHOR_WEIGHT = 0.40f
     private const val END_ANCHOR_WEIGHT = 0.40f
     private const val CORNER_BONUS = 0.22f
+    private const val STRAIGHT_PASS_START_PENALTY = 0.45f
+    private const val STRAIGHT_PASS_END_PENALTY = 0.25f
     private const val SHAPE_SAMPLES = 24
     private const val SHAPE_WEIGHT = 0.65
     private const val INLINE_LM_WEIGHT = 0.145
-    private const val MAX_INLINE_LM_CALLS = 32
+    private const val MAX_INLINE_LM_CALLS = 56
+    private const val MAX_INLINE_LM_PER_BUCKET = 16
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
     private const val MAX_EDGES_PER_START_SYLLABLE = 2
@@ -348,7 +351,8 @@ object PinyinSyllableGlideDecoder {
                 for (t in prevMin..prevMax) {
                     val c = prevRow[t]
                     if (c >= 1e8f) continue
-                    val totalC = c + node.priorCost + lenAdjust
+                    val endPassPen = if (t < numSamples - 3) STRAIGHT_PASS_END_PENALTY * (1f - cornerSharpness[t]) else 0f
+                    val totalC = c + node.priorCost + lenAdjust + endPassPen
                     if (totalC < bestC1) {
                         bestC1 = totalC
                         bestT1 = t
@@ -365,7 +369,8 @@ object PinyinSyllableGlideDecoder {
                             if (kotlin.math.abs(t - bestT1) < 2) continue
                             val c = prevRow[t]
                             if (c >= 1e8f) continue
-                            val totalC = c + node.priorCost + lenAdjust
+                            val endPassPen = if (t < numSamples - 3) STRAIGHT_PASS_END_PENALTY * (1f - cornerSharpness[t]) else 0f
+                            val totalC = c + node.priorCost + lenAdjust + endPassPen
                             if (totalC < bestC2) {
                                 bestC2 = totalC
                                 bestT2 = t
@@ -518,14 +523,24 @@ object PinyinSyllableGlideDecoder {
 
         val finished = ArrayList<BeamState>()
         val minEndT = (numSamples - 4).coerceAtLeast(0)
+        var lastInlineLmT = -10
 
         for (t in 0 until numSamples) {
             val bucket = beams[t]
             if (bucket.isEmpty()) continue
             // Prune bucket keeping best state per spelling up to beamWidth for expansion,
-            // while preserving up to 256 distinct spellings at the finish line (t >= minEndT).
+            // while preserving an extra LM rerank window on crowded mid-stroke buckets and
+            // up to 256 distinct spellings at the finish line (t >= minEndT).
             bucket.sortBy { it.cost }
-            val keepLimit = if (t >= minEndT) maxOf(beamWidth, 256) else beamWidth
+            val allowBucketLm = useInlineLm && t < minEndT &&
+                bucket.size > beamWidth &&
+                t - lastInlineLmT >= 3 &&
+                inlineLmCalls < MAX_INLINE_LM_CALLS
+            val keepLimit = when {
+                t >= minEndT -> maxOf(beamWidth, 256)
+                allowBucketLm -> beamWidth + 24
+                else -> beamWidth
+            }
             val deduped = ArrayList<BeamState>(min(bucket.size, keepLimit))
             val seenKey = HashSet<String>(min(bucket.size, keepLimit) * 2)
             for (st in bucket) {
@@ -536,22 +551,39 @@ object PinyinSyllableGlideDecoder {
             bucket.clear()
             // On-the-fly LM pruning when a mid-stroke bucket overflows beamWidth:
             // re-rank the top geometric window with cached prefix LM scores so valid
-            // multi-syllable phrases survive beam pruning through combinatorial ambiguity.
-            if (useInlineLm && deduped.size > beamWidth && inlineLmCalls < MAX_INLINE_LM_CALLS) {
+            // multi-syllable phrases (e.g. you'yu'tai'e'le, leng'chao're'feng) survive
+            // beam pruning through combinatorial ambiguity.
+            if (allowBucketLm && deduped.size > beamWidth) {
+                lastInlineLmT = t
+                var bucketCalls = 0
                 val rerankCount = min(deduped.size, beamWidth + 24)
-                val sub = deduped.subList(0, rerankCount)
-                sub.sortBy { st ->
+                val rankScores = DoubleArray(rerankCount)
+                for (i in 0 until rerankCount) {
+                    val st = deduped[i]
                     if (st.sylCount < 2) {
-                        st.cost.toDouble()
+                        rankScores[i] = st.cost.toDouble()
                     } else {
-                        val lm = cachedLmScore(st.joinedPinyin, respectInlineBudget = true)
-                        if (lm != null) {
+                        val cached = lmCache[st.joinedPinyin]
+                        val lm = when {
+                            cached != null -> if (cached.isNaN()) null else cached
+                            bucketCalls < MAX_INLINE_LM_PER_BUCKET && inlineLmCalls < MAX_INLINE_LM_CALLS -> {
+                                bucketCalls++
+                                cachedLmScore(st.joinedPinyin, respectInlineBudget = true)
+                            }
+                            else -> null
+                        }
+                        rankScores[i] = if (lm != null) {
                             st.cost.toDouble() - INLINE_LM_WEIGHT * (lm + 2.2 * st.sylCount)
                         } else {
-                            st.cost.toDouble() + 0.8
+                            st.cost.toDouble()
                         }
                     }
                 }
+                val order = Array(rerankCount) { it }
+                order.sortBy { rankScores[it] }
+                val reordered = ArrayList<BeamState>(rerankCount)
+                for (idx in order) reordered.add(deduped[idx])
+                for (i in 0 until rerankCount) deduped[i] = reordered[i]
             }
             val pruned = ArrayList<BeamState>(min(deduped.size, beamWidth))
             val tailCost = if (t >= minEndT) END_TAIL_WEIGHT * (numSamples - 1 - t) * stepArc else 0f
@@ -616,7 +648,8 @@ object PinyinSyllableGlideDecoder {
                                     vowelDirPen += 2.0f
                                 }
                             }
-                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen + vowelDirPen - CORNER_BONUS * cornerSharpness[tNext]).coerceAtLeast(0f)
+                            val straightPassPen = STRAIGHT_PASS_START_PENALTY * (1f - cornerSharpness[tNext])
+                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen + vowelDirPen + straightPassPen).coerceAtLeast(0f)
                         }
                         if (transCost > 8.5f) continue
                         val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY

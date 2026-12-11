@@ -354,4 +354,44 @@ class PinyinSyllableGlideDecoderTest {
         assertTrue("Expected lengchaorefeng #1 with inline LM beam pruning even with f->g drift, got ${lmRes.take(5).map { it.spelling }}",
             lmRes.isNotEmpty() && lmRes[0].spelling == "lengchaorefeng")
     }
+
+    @Test
+    fun decodesYouYuTaiELeOverPassThroughYiAndEr() {
+        val rawPts = "youyutaiele".map { qwerty.getValue(it) }
+        val xsList = ArrayList<Float>()
+        val ysList = ArrayList<Float>()
+        for (i in 0 until rawPts.size - 1) {
+            for (s in 0 until 8) {
+                val frac = s / 8f
+                xsList.add(rawPts[i].first + (rawPts[i + 1].first - rawPts[i].first) * frac)
+                ysList.add(rawPts[i].second + (rawPts[i + 1].second - rawPts[i].second) * frac)
+            }
+        }
+        xsList.add(rawPts.last().first)
+        ysList.add(rawPts.last().second)
+        val mockLm: (String, String?) -> Double? = { py, _ ->
+            when (py) {
+                "you'yu" -> -5.0
+                "you'yu'tai" -> -8.5
+                "you'yu'tai'e" -> -11.5
+                "you'yu'tai'e'le" -> -13.0
+                "you'yi'tai'er'le" -> -24.0
+                else -> -5.5 * (py.count { it == '\'' } + 1)
+            }
+        }
+        val lmRes = PinyinSyllableGlideDecoder.decode(
+            xs = xsList.toFloatArray(),
+            ys = ysList.toFloatArray(),
+            keyCenters = qwerty,
+            keyWidthPx = keyWidth,
+            limit = 16,
+            preview = false,
+            rescoreWithLibime = true,
+            lmScorer = mockLm,
+        )
+        assertTrue(
+            "Expected youyutaiele #1 over youyitaierle, got ${lmRes.take(8).map { it.syllables.joinToString("'") }}",
+            lmRes.isNotEmpty() && lmRes[0].spelling == "youyutaiele",
+        )
+    }
 }
