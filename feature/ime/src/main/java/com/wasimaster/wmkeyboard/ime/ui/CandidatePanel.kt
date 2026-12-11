@@ -199,36 +199,46 @@ internal class CandidatePanelState {
     }
 
     /**
-     * Right-side candidates for the next unconverted syllable (constrained by all locked syllables):
-     * top few high-probability phrases followed by the full single-character list for that syllable.
+     * Right-side candidates for the expanded panel, matching Gboard's layout:
+     * - In "单字" mode: all single characters across high-probability syllables in decoder order.
+     * - In normal mode: full sentences and high-probability 2–3 char prefix words across plausible
+     *   syllables interleaved with high-probability single characters (never discarding other
+     *   high-probability syllables or burying prefix words behind dozens of single characters).
      */
     fun indices(state: KeyboardUiState): List<Int> {
         val grouped = state.settings.cjk.pinyinGroupedCandidates && state.composer === PinyinComposer &&
             PinyinComposer.fullPinyin && state.expandedCandidateReadings.size == state.expandedCandidates.size
         if (!grouped) return state.expandedCandidates.indices.toList()
-        val targetSyllable = state.composingLockedPrefix.substringBefore('\'').takeIf { it.isNotEmpty() }
-            ?: state.expandedCandidateGroups.firstOrNull()
-            ?: state.expandedCandidateReadings.firstOrNull { it != null }
         val phrases = ArrayList<Int>()
-        val targetSingles = ArrayList<Int>()
-        val otherSingles = ArrayList<Int>()
+        val allSingles = ArrayList<Int>()
         val seen = HashSet<String>()
         for (index in state.expandedCandidates.indices) {
             val text = state.expandedCandidates[index]
-            val reading = state.expandedCandidateReadings[index]
             if (!seen.add(text)) continue
             val isSingle = text.codePointCount(0, text.length) == 1
             if (isSingle) {
-                if (reading == null) continue
-                if (targetSyllable == null || reading == targetSyllable) targetSingles.add(index)
-                else otherSingles.add(index)
+                allSingles.add(index)
             } else if (!singleOnly) {
                 phrases.add(index)
             }
         }
-        val singles = if (targetSingles.isNotEmpty()) targetSingles else otherSingles
-        if (singleOnly) return singles
-        return phrases.take(GROUP_LEADING_PHRASES) + singles + phrases.drop(GROUP_LEADING_PHRASES)
+        if (singleOnly) return allSingles
+        if (phrases.isEmpty()) return allSingles
+        if (allSingles.isEmpty()) return phrases
+        val out = ArrayList<Int>(phrases.size + allSingles.size)
+        var pIdx = 0
+        var sIdx = 0
+        // Keep the top 2 phrases first, then interleave 1 high-probability single character
+        // every 3 phrases so both 2–3 char prefix words and common single chars stay immediately visible.
+        while (pIdx < phrases.size) {
+            val batch = if (pIdx == 0) 2 else 3
+            repeat(batch) {
+                if (pIdx < phrases.size) out.add(phrases[pIdx++])
+            }
+            if (sIdx < allSingles.size) out.add(allSingles[sIdx++])
+        }
+        while (sIdx < allSingles.size) out.add(allSingles[sIdx++])
+        return out
     }
 }
 
