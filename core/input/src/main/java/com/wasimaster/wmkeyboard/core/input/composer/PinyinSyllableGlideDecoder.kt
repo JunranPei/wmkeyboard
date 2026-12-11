@@ -49,7 +49,7 @@ object PinyinSyllableGlideDecoder {
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
     private const val MAX_EDGES_PER_START_SYLLABLE = 2
-    private const val DEFAULT_BEAM_WIDTH = 52
+    private const val DEFAULT_BEAM_WIDTH = 64
     private const val PREVIEW_BEAM_WIDTH = 18
 
     private class TrieNode(val letter: Int) {
@@ -590,16 +590,20 @@ object PinyinSyllableGlideDecoder {
         val geoBest = ArrayList<Result>(limit * 2)
         val seenSpellings = HashSet<String>(limit * 4)
         val finalPrefixCounts = HashMap<String, Int>(64)
-        val rescorePool = if (rescoreWithLibime && LibimePinyin.available) minOf(20, maxOf(limit, 16)) else limit
+        val rescorePool = if (rescoreWithLibime && LibimePinyin.available) {
+            if (totalArc >= 14f) minOf(40, maxOf(limit, 36)) else minOf(24, maxOf(limit, 20))
+        } else {
+            limit
+        }
         val bestGeoCost = finished[0].cost
         for (st in finished) {
-            if (geoBest.size >= 8 && st.cost > bestGeoCost + 5.5f) break
+            if (geoBest.size >= 8 && st.cost > bestGeoCost + 6.0f) break
             val sp = st.fullSpelling
             if (!seenSpellings.add(sp)) continue
             if (st.sylCount >= 4) {
                 val parentKey = st.prev?.fullSpelling.orEmpty()
                 val pCount = finalPrefixCounts[parentKey] ?: 0
-                if (geoBest.size >= 6 && pCount >= 3) continue
+                if (geoBest.size >= 8 && pCount >= 4) continue
                 finalPrefixCounts[parentKey] = pCount + 1
             }
             geoBest.add(Result(sp, st.syllablesList(), st.cost.toDouble(), -st.cost.toDouble()))

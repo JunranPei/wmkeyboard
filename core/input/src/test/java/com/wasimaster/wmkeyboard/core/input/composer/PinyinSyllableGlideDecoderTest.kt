@@ -307,4 +307,14 @@ class PinyinSyllableGlideDecoderTest {
                 target in res.take(6).map { it.spelling })
         }
     }
+
+    @Test
+    fun decodesLengChaoReFengWithinRescorePool() {
+        for (cut in listOf(0f, 0.10f, 0.18f)) {
+            val res = decodeSpelling("lengchaorefeng", cornerCut = cut)
+            val idx = res.indexOfFirst { it.spelling == "lengchaorefeng" }
+            assertTrue("Expected lengchaorefeng (cut=$cut) in top 40, idx=$idx, top16=${res.take(16).map { it.spelling }}",
+                idx in 0..39)
+        }
+    }
 }
