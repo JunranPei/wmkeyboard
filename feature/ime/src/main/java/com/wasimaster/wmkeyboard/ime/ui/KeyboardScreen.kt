@@ -5483,7 +5483,7 @@ private fun FloatingPinyinComposingPreview(
 ) {
     val live = withLiveTyping(barState)
     val liveGlideWord = if (LocalKeyboardPreviewHost.current) "" else {
-        (LocalLiveUiState.current?.value?.glideStroke?.glideWord ?: live.glideStroke.glideWord).orEmpty()
+        LocalLiveUiState.current?.value?.livePinyinGlidePreview ?: live.livePinyinGlidePreview
     }
     PinyinComposingPreviewBar(
         state = live,

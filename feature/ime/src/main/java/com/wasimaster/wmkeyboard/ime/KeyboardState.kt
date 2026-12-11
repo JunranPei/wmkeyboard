@@ -4174,6 +4174,8 @@ data class KeyboardUiState(
     val composingLockedPrefix: String = "",
     /** Remaining unlocked Pinyin syllables shown in the composing preview bar. */
     val composingUnlockedSuffix: String = "",
+    /** Live Pinyin spelling decoded mid-glide before finger-up for real-time preview growth. */
+    val livePinyinGlidePreview: String = "",
     /** Number of syllables currently locked by the left syllable rail. */
     val lockedSyllableCount: Int = 0,
     /**

@@ -40221,11 +40221,11 @@ open class WMKeyboardService : InputMethodService() {
             previewChain.add(points)
             return
         }
-        // A Pinyin or kana swipe previews nothing: what it decodes is a
-        // reading, which the strip shows converted once the finger lifts
-        // (#580, #958).
-        if (state.composer === PinyinComposer || state.composer === CompactPinyinComposer ||
-            state.composer.glidesKanaReadings
+        // A Pinyin or kana swipe previews nothing except full-Pinyin enhanced mode,
+        // which updates the floating Pinyin preview capsule live as the finger moves.
+        val livePinyinPreview = state.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding
+        if (!livePinyinPreview && (state.composer === PinyinComposer || state.composer === CompactPinyinComposer ||
+            state.composer.glidesKanaReadings)
         ) {
             return
         }
@@ -40333,7 +40333,15 @@ open class WMKeyboardService : InputMethodService() {
                 // Re-checked after the decode: the finger may have lifted and
                 // the word committed while this was running.
                 if (request.generation != gestureGeneration.get()) continue
-                val gesture = _uiState.value.settings.gesture
+                val currentState = _uiState.value
+                if (currentState.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding) {
+                    val liveSpelling = reading.words.first()
+                    if (currentState.livePinyinGlidePreview != liveSpelling) {
+                        _uiState.update { it.copy(livePinyinGlidePreview = liveSpelling) }
+                    }
+                    continue
+                }
+                val gesture = currentState.settings.gesture
                 // Applied before anything is published, so the strip, the keys,
                 // the pill and the picker all show the same word: they are all
                 // built from this one list.
@@ -40537,6 +40545,7 @@ open class WMKeyboardService : InputMethodService() {
         _uiState.update { state ->
             state.copy(
                 glideStroke = GlideStrokeUi(),
+                livePinyinGlidePreview = "",
                 // Only the promise this stroke made. A flick short enough to
                 // publish no preview at all leaves whatever the composing word
                 // had claimed, which is still true of the field behind it.
