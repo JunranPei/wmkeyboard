@@ -21113,8 +21113,9 @@ open class WMKeyboardService : InputMethodService() {
         gestureGeneration.incrementAndGet()
         suggestionJob?.cancel()
         gestureJob?.cancel()
-        clearGlidePreview()
         val composer = _uiState.value.composer
+        val keepPinyin = composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding
+        clearGlidePreview(keepPinyinPreview = keepPinyin)
         gestureJob = serviceScope.launch {
             val reading = onGlideLane { glideDecode(points, keys, keyWidthPx, phrase = composer === PinyinComposer && PinyinComposer.enhancedDecoding) }
             val word = reading.words.firstOrNull()
@@ -21123,9 +21124,15 @@ open class WMKeyboardService : InputMethodService() {
             } else {
                 word?.lowercase()?.filter { it in 'a'..'z' }
             }
-            if (spelled.isNullOrEmpty()) return@launch
-            val ic = currentInputConnection ?: return@launch
-            if (_uiState.value.composer !== composer) return@launch
+            if (spelled.isNullOrEmpty() || _uiState.value.composer !== composer) {
+                if (keepPinyin) _uiState.update { it.copy(livePinyinGlidePreview = "") }
+                return@launch
+            }
+            val ic = currentInputConnection
+            if (ic == null) {
+                if (keepPinyin) _uiState.update { it.copy(livePinyinGlidePreview = "") }
+                return@launch
+            }
             val start = composing.length
             val appendAtEnd = readingCaret !in 0 until start
             appendComposing(spelled)
@@ -25395,6 +25402,7 @@ open class WMKeyboardService : InputMethodService() {
                 composingStagedHanzi = staged,
                 composingLockedPrefix = lockedPart,
                 composingUnlockedSuffix = unlockedPart,
+                livePinyinGlidePreview = "",
                 lockedSyllableCount = lockedCount,
             )
         }
@@ -40544,7 +40552,7 @@ open class WMKeyboardService : InputMethodService() {
      * strip's suggestions are left to the caller: a commit replaces them, a
      * cancel restores them.
      */
-    private fun clearGlidePreview() {
+    private fun clearGlidePreview(keepPinyinPreview: Boolean = false) {
         // Every exit from a stroke comes through here, so the steadiness gate
         // is reset here too: a new stroke must never inherit the last one's
         // word, or its first reading would be judged against a stranger.
@@ -40555,7 +40563,7 @@ open class WMKeyboardService : InputMethodService() {
         _uiState.update { state ->
             state.copy(
                 glideStroke = GlideStrokeUi(),
-                livePinyinGlidePreview = "",
+                livePinyinGlidePreview = if (keepPinyinPreview) state.livePinyinGlidePreview else "",
                 // Only the promise this stroke made. A flick short enough to
                 // publish no preview at all leaves whatever the composing word
                 // had claimed, which is still true of the field behind it.
@@ -41916,7 +41924,8 @@ open class WMKeyboardService : InputMethodService() {
         suggestionJob?.cancel()
         gestureJob?.cancel()
         val shownAtLift = previewGate.shown
-        clearGlidePreview()
+        val keepPinyin = state.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding
+        clearGlidePreview(keepPinyinPreview = keepPinyin)
         // A quick flick straight up off a key carrying a word takes that word.
         // Asked here, at the lift: a flick is over in a tenth of a second, so
         // there is nothing to win by claiming the pointer on the way down, and

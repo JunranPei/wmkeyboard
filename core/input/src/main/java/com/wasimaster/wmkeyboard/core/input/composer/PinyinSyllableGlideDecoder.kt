@@ -47,11 +47,11 @@ object PinyinSyllableGlideDecoder {
     private const val SHAPE_SAMPLES = 24
     private const val SHAPE_WEIGHT = 0.65
     private const val INLINE_LM_WEIGHT = 0.145
-    private const val MAX_INLINE_LM_CALLS = 96
+    private const val MAX_INLINE_LM_CALLS = 32
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
     private const val MAX_EDGES_PER_START_SYLLABLE = 2
-    private const val DEFAULT_BEAM_WIDTH = 64
+    private const val DEFAULT_BEAM_WIDTH = 52
     private const val PREVIEW_BEAM_WIDTH = 18
 
     private class TrieNode(val letter: Int) {
@@ -644,7 +644,7 @@ object PinyinSyllableGlideDecoder {
                 val parent = st.prev
                 if (parent != null && parent.sylCount >= 2 && topParents.add(parent.joinedPinyin)) {
                     cachedLmScore(parent.joinedPinyin, respectInlineBudget = true)
-                    if (topParents.size >= 24 || inlineLmCalls >= MAX_INLINE_LM_CALLS) break
+                    if (topParents.size >= 14 || inlineLmCalls >= MAX_INLINE_LM_CALLS) break
                 }
             }
             if (topParents.isNotEmpty()) {
@@ -668,7 +668,7 @@ object PinyinSyllableGlideDecoder {
         val seenSpellings = HashSet<String>(limit * 4)
         val finalPrefixCounts = HashMap<String, Int>(64)
         val rescorePool = if (activeLm != null) {
-            if (totalArc >= 14f) minOf(40, maxOf(limit, 36)) else minOf(24, maxOf(limit, 20))
+            if (totalArc >= 14f) minOf(28, maxOf(limit, 24)) else minOf(18, maxOf(limit, 16))
         } else {
             limit
         }

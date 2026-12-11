@@ -254,33 +254,52 @@ object LibimePinyin {
             }
             // Full-buffer multi-char N-best sentences share the same LM score scale (with </s>),
             // so comparing score across spelling/repair paths is valid.
-            val fullMulti = entries.filter {
+            // Match Gboard: keep only 1 full sentence for 4+ char inputs, 2 for 3-char inputs,
+            // and up to MAX_FULL_SENTENCES (5) for 2-char words so long sentences do not crowd out
+            // 2–3 char prefix words and single characters.
+            val fullMultiAll = entries.filter {
                 val c = it.cand
                 (c.remainder?.isEmpty() ?: (c.consumed == buffer.length)) &&
                     c.text.codePointCount(0, c.text.length) > 1
             }.sortedByDescending { it.cand.score }
                 .map { it.cand }
                 .distinctBy { it.text }
-                .take(MAX_FULL_SENTENCES)
+            val topFullLen = fullMultiAll.firstOrNull()?.text?.let { it.codePointCount(0, it.length) } ?: 0
+            val maxFullSentences = when {
+                topFullLen >= 4 -> 1
+                topFullLen == 3 -> 2
+                else -> MAX_FULL_SENTENCES
+            }
+            val fullMulti = fullMultiAll.take(maxFullSentences)
 
-            // Partial multi-char prefix words: preserve longest consumed first, then native rank order.
+            // Partial multi-char prefix words: prioritize 2–3 char dictionary words in LibIME's
+            // native rank order (before any 4-char partial phrase) and suppress 5+ char partial sentences.
             val prefixCounts = HashMap<Int, Int>()
             val prefixMulti = ArrayList<Lattice.Cand>()
             val seenPrefix = HashSet<String>()
+            var fourCharPrefixCount = 0
             for (entry in entries.filter {
                 val c = it.cand
                 val isFull = c.remainder?.isEmpty() ?: (c.consumed == buffer.length)
-                !isFull && c.text.codePointCount(0, c.text.length) > 1
+                val charLen = c.text.codePointCount(0, c.text.length)
+                !isFull && charLen in 2..4
             }.sortedWith(
-                compareByDescending<Entry> { it.cand.consumed }
+                compareBy<Entry> { if (it.cand.text.codePointCount(0, it.cand.text.length) >= 4) 1 else 0 }
                     .thenByDescending { it.pathPenalty }
                     .thenBy { it.itemRank }
                     .thenBy { it.pathRank },
             )) {
                 if (!seenPrefix.add(entry.cand.text)) continue
-                val count = prefixCounts[entry.cand.consumed] ?: 0
-                if (count >= MAX_PER_PREFIX_SPAN) continue
-                prefixCounts[entry.cand.consumed] = count + 1
+                val charLen = entry.cand.text.codePointCount(0, entry.cand.text.length)
+                if (charLen >= 4) {
+                    if (fourCharPrefixCount >= 1) continue
+                    fourCharPrefixCount++
+                } else {
+                    val spanCap = if (charLen == 3) 4 else MAX_PER_PREFIX_SPAN
+                    val count = prefixCounts[entry.cand.consumed] ?: 0
+                    if (count >= spanCap) continue
+                    prefixCounts[entry.cand.consumed] = count + 1
+                }
                 prefixMulti.add(entry.cand)
                 if (prefixMulti.size >= MAX_PREFIX_WORDS) break
             }
