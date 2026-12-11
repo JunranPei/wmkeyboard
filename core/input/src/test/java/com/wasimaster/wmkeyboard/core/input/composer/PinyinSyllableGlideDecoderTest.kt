@@ -316,5 +316,42 @@ class PinyinSyllableGlideDecoderTest {
             assertTrue("Expected lengchaorefeng (cut=$cut) in top 40, idx=$idx, top16=${res.take(16).map { it.spelling }}",
                 idx in 0..39)
         }
+        // Verify on-the-fly LM beam pruning promotes "lengchaorefeng" to #1 even when 'f' drifts 0.45 kw toward 'g'.
+        val driftedQwerty = qwerty.toMutableMap()
+        val (fX, fY) = qwerty.getValue('f')
+        val (gX, _) = qwerty.getValue('g')
+        driftedQwerty['f'] = (fX + (gX - fX) * 0.45f) to fY
+        val rawPts = "lengchaorefeng".map { driftedQwerty.getValue(it) }
+        val xsList = ArrayList<Float>()
+        val ysList = ArrayList<Float>()
+        for (i in 0 until rawPts.size - 1) {
+            for (s in 0 until 8) {
+                val frac = s / 8f
+                xsList.add(rawPts[i].first + (rawPts[i + 1].first - rawPts[i].first) * frac)
+                ysList.add(rawPts[i].second + (rawPts[i + 1].second - rawPts[i].second) * frac)
+            }
+        }
+        xsList.add(rawPts.last().first)
+        ysList.add(rawPts.last().second)
+        val mockLm: (String, String?) -> Double? = { py, _ ->
+            when (py) {
+                "leng'chao" -> -5.5
+                "leng'chao're" -> -8.0
+                "leng'chao're'feng" -> -9.5
+                else -> -6.0 * (py.count { it == '\'' } + 1)
+            }
+        }
+        val lmRes = PinyinSyllableGlideDecoder.decode(
+            xs = xsList.toFloatArray(),
+            ys = ysList.toFloatArray(),
+            keyCenters = qwerty,
+            keyWidthPx = keyWidth,
+            limit = 16,
+            preview = false,
+            rescoreWithLibime = true,
+            lmScorer = mockLm,
+        )
+        assertTrue("Expected lengchaorefeng #1 with inline LM beam pruning even with f->g drift, got ${lmRes.take(5).map { it.spelling }}",
+            lmRes.isNotEmpty() && lmRes[0].spelling == "lengchaorefeng")
     }
 }

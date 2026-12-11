@@ -46,6 +46,8 @@ object PinyinSyllableGlideDecoder {
     private const val CORNER_BONUS = 0.22f
     private const val SHAPE_SAMPLES = 24
     private const val SHAPE_WEIGHT = 0.65
+    private const val INLINE_LM_WEIGHT = 0.145
+    private const val MAX_INLINE_LM_CALLS = 96
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
     private const val MAX_EDGES_PER_START_SYLLABLE = 2
@@ -115,6 +117,7 @@ object PinyinSyllableGlideDecoder {
      *   using LibIME sentence log-probability so linguistically valid phrases outrank geometric ties.
      * @param context Optional preceding Hanzi word for LibIME bigram context.
      */
+    @JvmOverloads
     fun decode(
         xs: FloatArray,
         ys: FloatArray,
@@ -125,6 +128,7 @@ object PinyinSyllableGlideDecoder {
         rescoreWithLibime: Boolean = !preview,
         context: String? = null,
         ts: LongArray? = null,
+        lmScorer: ((String, String?) -> Double?)? = null,
     ): List<Result> {
         val valid = PinyinSyllables.valid
         if (valid.isEmpty() || xs.size < 2 || xs.size != ys.size || keyWidthPx <= 0f || keyCenters.size < 20) {
@@ -455,6 +459,7 @@ object PinyinSyllableGlideDecoder {
             val prev: BeamState?,
             val sylCount: Int,
             val fullSpelling: String = if (prev == null) syllable else prev.fullSpelling + syllable,
+            val joinedPinyin: String = if (prev == null) syllable else "${prev.joinedPinyin}'$syllable",
         ) {
             fun syllablesList(): List<String> {
                 val out = ArrayList<String>(sylCount)
@@ -472,6 +477,29 @@ object PinyinSyllableGlideDecoder {
         val beams = Array(numSamples) { ArrayList<BeamState>() }
         val bestCostAt = FloatArray(numSamples) { Float.POSITIVE_INFINITY }
         val beamMargin = 4.5f
+
+        // On-the-fly LM beam pruning (WFST-inspired): when decoding multi-syllable strokes
+        // with an active LM, cache prefix LM scores so beam pruning at overflowing buckets
+        // retains linguistically valid prefixes (e.g. leng'chao -> leng'chao're -> leng'chao're'feng)
+        // instead of relying purely on a fixed post-hoc geometric rescore pool.
+        val activeLm: ((String, String?) -> Double?)? = when {
+            lmScorer != null -> lmScorer
+            rescoreWithLibime && LibimePinyin.available -> LibimePinyin::sentenceScore
+            else -> null
+        }
+        val useInlineLm = !preview && activeLm != null && totalArc >= 10f
+        val lmCache = HashMap<String, Double>(256)
+        var inlineLmCalls = 0
+        fun cachedLmScore(joined: String, respectInlineBudget: Boolean): Double? {
+            if (activeLm == null) return null
+            lmCache[joined]?.let { return if (it.isNaN()) null else it }
+            if (respectInlineBudget && inlineLmCalls >= MAX_INLINE_LM_CALLS) return null
+            if (respectInlineBudget) inlineLmCalls++
+            val score = activeLm.invoke(joined, context)
+            val valid = score != null && score.isFinite()
+            lmCache[joined] = if (valid) score else Double.NaN
+            return if (valid) score else null
+        }
 
         // Seed starting syllables near t = 0 (allow slight start jitter up to 3 samples,
         // with extra start-key anchoring at t = 0 since initial touch accuracy is highest).
@@ -498,20 +526,42 @@ object PinyinSyllableGlideDecoder {
             // while preserving up to 256 distinct spellings at the finish line (t >= minEndT).
             bucket.sortBy { it.cost }
             val keepLimit = if (t >= minEndT) maxOf(beamWidth, 256) else beamWidth
-            val pruned = ArrayList<BeamState>(min(bucket.size, beamWidth))
+            val deduped = ArrayList<BeamState>(min(bucket.size, keepLimit))
             val seenKey = HashSet<String>(min(bucket.size, keepLimit) * 2)
-            val tailCost = if (t >= minEndT) END_TAIL_WEIGHT * (numSamples - 1 - t) * stepArc else 0f
-            var kept = 0
             for (st in bucket) {
                 if (!seenKey.add(st.fullSpelling)) continue
+                deduped.add(st)
+                if (deduped.size >= keepLimit) break
+            }
+            bucket.clear()
+            // On-the-fly LM pruning when a mid-stroke bucket overflows beamWidth:
+            // re-rank the top geometric window with cached prefix LM scores so valid
+            // multi-syllable phrases survive beam pruning through combinatorial ambiguity.
+            if (useInlineLm && deduped.size > beamWidth && inlineLmCalls < MAX_INLINE_LM_CALLS) {
+                val rerankCount = min(deduped.size, beamWidth + 24)
+                val sub = deduped.subList(0, rerankCount)
+                sub.sortBy { st ->
+                    if (st.sylCount < 2) {
+                        st.cost.toDouble()
+                    } else {
+                        val lm = cachedLmScore(st.joinedPinyin, respectInlineBudget = true)
+                        if (lm != null) {
+                            st.cost.toDouble() - INLINE_LM_WEIGHT * (lm + 2.2 * st.sylCount)
+                        } else {
+                            st.cost.toDouble() + 0.8
+                        }
+                    }
+                }
+            }
+            val pruned = ArrayList<BeamState>(min(deduped.size, beamWidth))
+            val tailCost = if (t >= minEndT) END_TAIL_WEIGHT * (numSamples - 1 - t) * stepArc else 0f
+            for (st in deduped) {
                 if (pruned.size < beamWidth) pruned.add(st)
                 if (t >= minEndT) {
                     val endAnchor = END_ANCHOR_WEIGHT * pointCost[st.lastChar][numSamples - 1]
-                    finished.add(BeamState(st.tEnd, st.lastChar, st.cost + tailCost + endAnchor, st.syllable, st.prev, st.sylCount, st.fullSpelling))
+                    finished.add(BeamState(st.tEnd, st.lastChar, st.cost + tailCost + endAnchor, st.syllable, st.prev, st.sylCount, st.fullSpelling, st.joinedPinyin))
                 }
-                if (++kept >= keepLimit) break
             }
-            bucket.clear()
 
             // Expand each surviving state to next syllable starting at tNext >= t.
             val maxNextT = min(numSamples - 1, t + maxTransSteps)
@@ -585,19 +635,46 @@ object PinyinSyllableGlideDecoder {
         if (finished.isEmpty()) return emptyList()
         finished.sortBy { it.cost }
 
-        // Deduplicate by full spelling; keep the top 24 geometric matches unconditionally,
+        // On multi-syllable strokes with an active LM, score the top distinct parent prefixes
+        // (e.g. "leng'chao're" vs "leng'chao'ye") before capping `geoBest`, so a 1-key drift on
+        // the final syllable (e.g. f -> g in "冷嘲热讽") still enters the final LM rescore pool.
+        if (useInlineLm && finished.size > 16) {
+            val topParents = LinkedHashSet<String>(32)
+            for (st in finished) {
+                val parent = st.prev
+                if (parent != null && parent.sylCount >= 2 && topParents.add(parent.joinedPinyin)) {
+                    cachedLmScore(parent.joinedPinyin, respectInlineBudget = true)
+                    if (topParents.size >= 24 || inlineLmCalls >= MAX_INLINE_LM_CALLS) break
+                }
+            }
+            if (topParents.isNotEmpty()) {
+                finished.sortBy { st ->
+                    val parent = st.prev
+                    val parentLm = if (parent != null && parent.sylCount >= 2) {
+                        lmCache[parent.joinedPinyin]?.takeIf { !it.isNaN() }
+                    } else null
+                    if (parentLm != null) {
+                        st.cost.toDouble() - INLINE_LM_WEIGHT * (parentLm + 2.2 * (st.sylCount - 1))
+                    } else {
+                        st.cost.toDouble()
+                    }
+                }
+            }
+        }
+
+        // Deduplicate by full spelling; keep the top geometric/LM-guided matches unconditionally,
         // then cap trivial tail variants of the same prefix so diverse hypotheses reach LibIME.
         val geoBest = ArrayList<Result>(limit * 2)
         val seenSpellings = HashSet<String>(limit * 4)
         val finalPrefixCounts = HashMap<String, Int>(64)
-        val rescorePool = if (rescoreWithLibime && LibimePinyin.available) {
+        val rescorePool = if (activeLm != null) {
             if (totalArc >= 14f) minOf(40, maxOf(limit, 36)) else minOf(24, maxOf(limit, 20))
         } else {
             limit
         }
-        val bestGeoCost = finished[0].cost
+        val bestGeoCost = finished.minOf { it.cost }
         for (st in finished) {
-            if (geoBest.size >= 8 && st.cost > bestGeoCost + 6.0f) break
+            if (geoBest.size >= 8 && st.cost > bestGeoCost + 6.5f) break
             val sp = st.fullSpelling
             if (!seenSpellings.add(sp)) continue
             if (st.sylCount >= 4) {
@@ -638,7 +715,7 @@ object PinyinSyllableGlideDecoder {
             return sum / SHAPE_SAMPLES
         }
 
-        if (!rescoreWithLibime || !LibimePinyin.available || geoBest.size <= 1) {
+        if (activeLm == null || geoBest.size <= 1) {
             if (drawnShape == null || geoBest.size <= 1) return geoBest.take(limit)
             return geoBest.map { cand ->
                 cand.copy(score = -cand.geoCost - SHAPE_WEIGHT * shapeDistance(cand.spelling))
@@ -650,7 +727,7 @@ object PinyinSyllableGlideDecoder {
         val arcScale = ((totalArc - 2.5f) / 4.5f).coerceIn(0.25f, 1.0f).toDouble()
         val rescored = geoBest.map { cand ->
             val joined = cand.syllables.joinToString("'")
-            val lmScore = LibimePinyin.sentenceScore(joined, context)
+            val lmScore = cachedLmScore(joined, respectInlineBudget = false)
             val shapePen = SHAPE_WEIGHT * shapeDistance(cand.spelling)
             val combined = if (lmScore != null && lmScore.isFinite()) {
                 val sylBonus = 2.2 + 2.2 * arcScale * (cand.syllables.size - 1)
