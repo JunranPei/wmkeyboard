@@ -72,14 +72,24 @@ object LibimePinyin {
         // Process right to left so earlier offsets remain anchored to original input.
         for (stroke in activeStrokes) {
             val expanded = ArrayList<Spelling>()
+            val leadSlot = stroke.slots.firstOrNull {
+                it.start >= 0 && it.end <= stroke.typed.length && stroke.typed.startsWith(it.typed, it.start)
+            }
             for (path in paths) {
                 expanded.add(path)
                 for (alternate in stroke.alternatives.filter { it.penalty.isFinite() && it.penalty <= 0 && it.spelling.all { c -> c in 'a'..'z' } }) {
                     if (alternate.spelling.isEmpty()) continue
                     expanded.add(replace(path, stroke, alternate))
                 }
+                if (leadSlot != null && leadSlot.alternatives.isNotEmpty()) {
+                    val slotStroke = PinyinGlide.Stroke(stroke.start + leadSlot.start, leadSlot.typed, emptyList())
+                    for (alternate in leadSlot.alternatives.filter { it.penalty.isFinite() && it.penalty <= 0 && it.spelling.all { c -> c in 'a'..'z' } }) {
+                        if (alternate.spelling.isEmpty() || alternate.spelling == leadSlot.typed) continue
+                        expanded.add(replace(path, slotStroke, alternate))
+                    }
+                }
             }
-            paths = expanded.distinctBy { it.text }.sortedByDescending { it.penalty }.take(8)
+            paths = expanded.distinctBy { it.text }.sortedByDescending { it.penalty }.take(12)
         }
         // Repairs compete independently with literal input and trajectory alternatives,
         // never mutating already-locked syllables before lockedPrefixEnd.

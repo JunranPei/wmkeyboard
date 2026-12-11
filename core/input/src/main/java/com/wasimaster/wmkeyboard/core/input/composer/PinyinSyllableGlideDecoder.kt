@@ -21,6 +21,7 @@ object PinyinSyllableGlideDecoder {
         val syllables: List<String>,
         val geoCost: Double,
         val score: Double,
+        val slots: List<PinyinGlide.Slot> = emptyList(),
     )
 
     private const val STEP_ARC_KW = 0.48f
@@ -457,6 +458,7 @@ object PinyinSyllableGlideDecoder {
 
         // 4. Time-synchronous Beam Search over the Syllable Lattice from t = 0 to numSamples - 1.
         class BeamState(
+            val tStart: Int,
             val tEnd: Int,
             val lastChar: Int,
             val cost: Float,
@@ -471,6 +473,17 @@ object PinyinSyllableGlideDecoder {
                 var cur: BeamState? = this
                 while (cur != null) {
                     out.add(cur.syllable)
+                    cur = cur.prev
+                }
+                out.reverse()
+                return out
+            }
+
+            fun spansList(): List<Triple<Int, Int, String>> {
+                val out = ArrayList<Triple<Int, Int, String>>(sylCount)
+                var cur: BeamState? = this
+                while (cur != null) {
+                    out.add(Triple(cur.tStart, cur.tEnd, cur.syllable))
                     cur = cur.prev
                 }
                 out.reverse()
@@ -516,7 +529,7 @@ object PinyinSyllableGlideDecoder {
                 val total = headCost + startAnchor + edge.cost + SYLLABLE_PENALTY
                 if (total <= bestCostAt[edge.tEnd] + beamMargin) {
                     if (total < bestCostAt[edge.tEnd]) bestCostAt[edge.tEnd] = total
-                    beams[edge.tEnd].add(BeamState(edge.tEnd, edge.lastChar, total, edge.syllable, null, 1))
+                    beams[edge.tEnd].add(BeamState(edge.tStart, edge.tEnd, edge.lastChar, total, edge.syllable, null, 1))
                 }
             }
         }
@@ -591,7 +604,7 @@ object PinyinSyllableGlideDecoder {
                 if (pruned.size < beamWidth) pruned.add(st)
                 if (t >= minEndT) {
                     val endAnchor = END_ANCHOR_WEIGHT * pointCost[st.lastChar][numSamples - 1]
-                    finished.add(BeamState(st.tEnd, st.lastChar, st.cost + tailCost + endAnchor, st.syllable, st.prev, st.sylCount, st.fullSpelling, st.joinedPinyin))
+                    finished.add(BeamState(st.tStart, st.tEnd, st.lastChar, st.cost + tailCost + endAnchor, st.syllable, st.prev, st.sylCount, st.fullSpelling, st.joinedPinyin))
                 }
             }
 
@@ -658,7 +671,7 @@ object PinyinSyllableGlideDecoder {
                         if (newCost > bestEnd + beamMargin) continue
                         if (newCost < bestEnd) bestCostAt[tEnd] = newCost
                         beams[tEnd].add(
-                            BeamState(tEnd, edge.lastChar, newCost, edge.syllable, st, st.sylCount + 1),
+                            BeamState(edge.tStart, tEnd, edge.lastChar, newCost, edge.syllable, st, st.sylCount + 1),
                         )
                     }
                 }
@@ -698,6 +711,7 @@ object PinyinSyllableGlideDecoder {
         // Deduplicate by full spelling; keep the top geometric/LM-guided matches unconditionally,
         // then cap trivial tail variants of the same prefix so diverse hypotheses reach LibIME.
         val geoBest = ArrayList<Result>(limit * 2)
+        val bestBeamBySpelling = HashMap<String, BeamState>(limit * 4)
         val seenSpellings = HashSet<String>(limit * 4)
         val finalPrefixCounts = HashMap<String, Int>(64)
         val rescorePool = if (activeLm != null) {
@@ -716,6 +730,7 @@ object PinyinSyllableGlideDecoder {
                 if (geoBest.size >= 8 && pCount >= 4) continue
                 finalPrefixCounts[parentKey] = pCount + 1
             }
+            bestBeamBySpelling[sp] = st
             geoBest.add(Result(sp, st.syllablesList(), st.cost.toDouble(), -st.cost.toDouble()))
             if (geoBest.size >= rescorePool) break
         }
@@ -748,11 +763,59 @@ object PinyinSyllableGlideDecoder {
             return sum / SHAPE_SAMPLES
         }
 
+        fun buildSlots(winner: Result): List<PinyinGlide.Slot> {
+            if (preview) return emptyList()
+            val beam = bestBeamBySpelling[winner.spelling] ?: return emptyList()
+            val spans = beam.spansList()
+            if (spans.isEmpty()) return emptyList()
+            val out = ArrayList<PinyinGlide.Slot>(spans.size)
+            var charOffset = 0
+            for ((slotTStart, slotTEnd, slotSyl) in spans) {
+                val bestCostBySyl = HashMap<String, Float>(32)
+                val tLo = (slotTStart - 3).coerceAtLeast(0)
+                val tHi = (slotTStart + 3).coerceAtMost(numSamples - 1)
+                for (t0 in tLo..tHi) {
+                    for (edge in edgesFrom[t0]) {
+                        if (kotlin.math.abs(edge.tEnd - slotTEnd) <= 3) {
+                            val prev = bestCostBySyl[edge.syllable]
+                            if (prev == null || edge.cost < prev) {
+                                bestCostBySyl[edge.syllable] = edge.cost
+                            }
+                        }
+                    }
+                }
+                val baseCost = bestCostBySyl[slotSyl] ?: bestCostBySyl.values.minOrNull() ?: 0f
+                val alts = bestCostBySyl.entries.asSequence()
+                    .filter { (syl, cost) -> syl != slotSyl && cost <= baseCost + 4.5f }
+                    .sortedBy { it.value }
+                    .take(6)
+                    .map { (syl, cost) ->
+                        PinyinGlide.Alternative(syl, -((cost - baseCost).coerceAtLeast(0.35f)).toDouble())
+                    }
+                    .toList()
+                out.add(PinyinGlide.Slot(charOffset, slotSyl, alts))
+                charOffset += slotSyl.length
+            }
+            return out
+        }
+
+        fun attachSlots(ranked: List<Result>): List<Result> {
+            if (preview || ranked.isEmpty()) return ranked
+            val slots = buildSlots(ranked[0])
+            if (slots.isEmpty()) return ranked
+            val out = ArrayList<Result>(ranked.size)
+            out.add(ranked[0].copy(slots = slots))
+            for (i in 1 until ranked.size) out.add(ranked[i])
+            return out
+        }
+
         if (activeLm == null || geoBest.size <= 1) {
-            if (drawnShape == null || geoBest.size <= 1) return geoBest.take(limit)
-            return geoBest.map { cand ->
-                cand.copy(score = -cand.geoCost - SHAPE_WEIGHT * shapeDistance(cand.spelling))
-            }.sortedByDescending { it.score }.take(limit)
+            if (drawnShape == null || geoBest.size <= 1) return attachSlots(geoBest.take(limit))
+            return attachSlots(
+                geoBest.map { cand ->
+                    cand.copy(score = -cand.geoCost - SHAPE_WEIGHT * shapeDistance(cand.spelling))
+                }.sortedByDescending { it.score }.take(limit),
+            )
         }
 
         // Attenuate multi-syllable LM bonus on short strokes (totalArc < 7 key-widths) so high-frequency
@@ -772,7 +835,7 @@ object PinyinSyllableGlideDecoder {
             cand.copy(score = combined)
         }.sortedByDescending { it.score }
 
-        return rescored.take(limit)
+        return attachSlots(rescored.take(limit))
     }
 
     /** Resamples a polyline to [n] arc-uniform points, centered at (0,0) with unit RMS radius (SHARK2). */

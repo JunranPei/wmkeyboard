@@ -491,6 +491,18 @@ object PinyinComposer : Composer {
         if (literalNext != null && literalNext !in ranks) {
             ranks[literalNext] = GroupRank(literalNext.length, Double.NEGATIVE_INFINITY, baseIndex + tailRanked.size + 1)
         }
+        // Include confusion-network slot alternatives for the current leading syllable of an active
+        // glide stroke so manual selection never loses geometrically plausible syllables on long swipes.
+        val leadSlot = shiftedStrokes.firstOrNull { it.start == 0 }?.slots?.firstOrNull { it.start == 0 }
+        if (leadSlot != null) {
+            var slotIdx = baseIndex + tailRanked.size + 2
+            for (alt in leadSlot.alternatives) {
+                val syl = alt.spelling.lowercase()
+                if (syl in valid && syl !in ranks) {
+                    ranks[syl] = GroupRank(leadSlot.typed.length, alt.penalty, slotIdx++)
+                }
+            }
+        }
         if (ranks.isEmpty()) return emptyList()
         return ranks.entries
             .sortedWith(
@@ -541,8 +553,8 @@ object PinyinComposer : Composer {
             if (stroke.start >= consumedEnd) {
                 updatedStrokes.add(stroke.copy(start = stroke.start + delta))
             } else if (stroke.start <= tailOffset && stroke.end > consumedEnd && rest.isNotEmpty()) {
-                // Preserve tail alternatives of a multi-syllable glide stroke whose leading
-                // syllable was just locked (e.g. juedong/jueding locking jue -> dong with alt ding).
+                // Preserve tail alternatives and remaining per-syllable confusion-network slots of a
+                // multi-syllable glide stroke whose leading syllable was just locked.
                 val tailAlts = stroke.alternatives.mapNotNull { alt ->
                     val sp = alt.spelling.lowercase()
                     if (sp.startsWith(target) && sp.length > target.length) {
@@ -550,8 +562,17 @@ object PinyinComposer : Composer {
                         if (rem != rest && rem.isNotEmpty()) PinyinGlide.Alternative(rem, alt.penalty) else null
                     } else null
                 }.distinctBy { it.spelling }
-                if (tailAlts.isNotEmpty()) {
-                    updatedStrokes.add(PinyinGlide.Stroke(newLockedPrefix.length, rest, tailAlts))
+                val consumedInStroke = consumedEnd - stroke.start
+                val remainingSlots = stroke.slots.mapNotNull { slot ->
+                    val shiftedStart = slot.start - consumedInStroke
+                    if (shiftedStart >= 0 && shiftedStart + slot.typed.length <= rest.length &&
+                        rest.startsWith(slot.typed, shiftedStart)
+                    ) {
+                        slot.copy(start = shiftedStart)
+                    } else null
+                }
+                if (tailAlts.isNotEmpty() || remainingSlots.isNotEmpty()) {
+                    updatedStrokes.add(PinyinGlide.Stroke(newLockedPrefix.length, rest, tailAlts, remainingSlots))
                 }
             }
         }
@@ -1318,6 +1339,13 @@ object PinyinComposer : Composer {
         strokes: List<PinyinGlide.Stroke>,
         repairs: List<PinyinGlide.Stroke>,
     ): Pair<Int, String?> {
+        val leadSlot = strokes.firstOrNull { it.start == 0 }?.slots?.firstOrNull { it.start == 0 }
+        if (leadSlot != null && leadSlot.typed != syllable &&
+            leadSlot.alternatives.any { it.spelling == syllable } &&
+            buffer.startsWith(leadSlot.typed)
+        ) {
+            return leadSlot.end to null
+        }
         if (buffer.startsWith(syllable)) {
             val end = if (buffer.getOrNull(syllable.length) == '\'') syllable.length + 1 else syllable.length
             return end to null

@@ -393,5 +393,11 @@ class PinyinSyllableGlideDecoderTest {
             "Expected youyutaiele #1 over youyitaierle, got ${lmRes.take(8).map { it.syllables.joinToString("'") }}",
             lmRes.isNotEmpty() && lmRes[0].spelling == "youyutaiele",
         )
+        // Verify per-syllable confusion-network slots are populated for every syllable in the winning 5-syllable path.
+        val slots = lmRes[0].slots
+        assertEquals("Expected 5 confusion-network slots for you'yu'tai'e'le", 5, slots.size)
+        assertEquals(listOf("you", "yu", "tai", "e", "le"), slots.map { it.typed })
+        assertTrue("Expected slot 1 (yu) to carry independent alternatives", slots[1].alternatives.isNotEmpty())
+        assertTrue("Expected slot 3 (e) to carry independent alternatives", slots[3].alternatives.isNotEmpty())
     }
 }

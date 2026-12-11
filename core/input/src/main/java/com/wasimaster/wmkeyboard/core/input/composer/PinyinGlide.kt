@@ -18,8 +18,22 @@ object PinyinGlide {
 
     data class Alternative(val spelling: String, val penalty: Double)
 
+    /** Independent confusion-network slot for one syllable of a glide stroke. */
+    data class Slot(
+        val start: Int,
+        val typed: String,
+        val alternatives: List<Alternative>,
+    ) {
+        val end: Int get() = start + typed.length
+    }
+
     /** Alternate readings of one stroke, anchored to the letters shown to the user. */
-    data class Stroke(val start: Int, val typed: String, val alternatives: List<Alternative>) {
+    data class Stroke(
+        val start: Int,
+        val typed: String,
+        val alternatives: List<Alternative>,
+        val slots: List<Slot> = emptyList(),
+    ) {
         val end: Int get() = start + typed.length
 
         fun matches(buffer: String): Boolean = buffer.startsWith(typed, start)

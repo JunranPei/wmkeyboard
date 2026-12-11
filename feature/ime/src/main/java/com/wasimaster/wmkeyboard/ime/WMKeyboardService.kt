@@ -21138,8 +21138,8 @@ open class WMKeyboardService : InputMethodService() {
             appendComposing(spelled)
             if (composer === PinyinComposer && PinyinComposer.enhancedDecoding && appendAtEnd) {
                 val alternatives = PinyinGlide.alternatives(reading.words, reading.scores, spelled)
-                if (alternatives.isNotEmpty()) {
-                    PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(start, spelled, alternatives))
+                if (alternatives.isNotEmpty() || reading.pinyinSlots.isNotEmpty()) {
+                    PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(start, spelled, alternatives, reading.pinyinSlots))
                 }
             }
             updateComposingText(ic)
@@ -38800,6 +38800,7 @@ open class WMKeyboardService : InputMethodService() {
          * [with], [ordered] or [leading]: only the lift's own decode asks.
          */
         val leaderCost: Double? = null,
+        val pinyinSlots: List<PinyinGlide.Slot> = emptyList(),
     ) {
         /** [word]'s score in this reading, or null when it is not in it. */
         fun scoreOf(word: String): Double? {
@@ -39125,7 +39126,12 @@ open class WMKeyboardService : InputMethodService() {
         val words = results.map { it.spelling }
         val scores = results.map { it.score }
         val closeCall = scores.size >= 2 && (scores[0] - scores[1]) < 1.5
-        return GlideReading(words = words, closeCall = closeCall, scores = scores)
+        return GlideReading(
+            words = words,
+            closeCall = closeCall,
+            scores = scores,
+            pinyinSlots = if (!preview) results.first().slots else emptyList(),
+        )
     }
 
     /**
