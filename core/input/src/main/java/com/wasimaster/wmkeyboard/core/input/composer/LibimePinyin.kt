@@ -300,7 +300,28 @@ object LibimePinyin {
                 .map { it.cand }
                 .distinctBy { it.text }
 
-            (fullMulti + prefixMulti + singles).distinctBy { it.text }.take(limit)
+            // When the buffer is a single valid Pinyin syllable without an explicit apostrophe
+            // (e.g. "bian", "nian", "xian", "tian"), preserve LibIME's native probability order
+            // across single-syllable characters and Inner-split multi-char words (e.g. 变/边 before 彼岸),
+            // while keeping rare non-Level-1 characters demoted via hanTier.
+            val isSingleValidSyllable = '\'' !in trimmed && trimmed in PinyinSyllables.valid
+            val ordered = if (isSingleValidSyllable && lockedSyllables.isEmpty()) {
+                val fullAll = entries.filter {
+                    it.cand.remainder?.isEmpty() ?: (it.cand.consumed == buffer.length)
+                }.sortedWith(
+                    compareBy<Entry> {
+                        if (it.cand.text.codePointCount(0, it.cand.text.length) == 1) hanTier(it.cand.text) else 1
+                    }
+                        .thenByDescending { it.pathPenalty }
+                        .thenBy { it.itemRank }
+                        .thenBy { it.pathRank },
+                ).map { it.cand }.distinctBy { it.text }
+                val partialSingles = singles.filter { !(it.remainder?.isEmpty() ?: (it.consumed == buffer.length)) }
+                fullAll + prefixMulti + partialSingles
+            } else {
+                fullMulti + prefixMulti + singles
+            }
+            ordered.distinctBy { it.text }.take(limit)
         } catch (error: Exception) {
             lastError = error.message
             null

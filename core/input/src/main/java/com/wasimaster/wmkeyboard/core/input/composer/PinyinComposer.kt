@@ -437,7 +437,7 @@ object PinyinComposer : Composer {
         } else emptyList()
         val shiftedTaps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == lower }?.penalties
             ?.filterKeys { it >= offset }?.mapKeys { (k, _) -> k - offset }.orEmpty()
-        val tailRanked = rank(tail, decodingContextWord(), shiftedStrokes, shiftedTaps, GLIDE_STRIP_LIMIT, 0, emptyList())
+        val tailRanked = rank(tail, decodingContextWord(), shiftedStrokes, shiftedTaps, 48, 0, emptyList())
         val fullRanked = ranked(lower, expanded = false)
         val lockedJoined = lockedSyllables.joinToString("")
         val singleCharacters = HashMap<String, Set<String>>()
@@ -480,11 +480,16 @@ object PinyinComposer : Composer {
                 existing.score = candidate.score
             }
         }
-        // Always include the literal leading syllable of the unlocked tail so the previewed
-        // next syllable is never absent from the left rail.
+        // Always include both the currently previewed next syllable and the literal leading syllable
+        // of the unlocked tail so the syllable shown in the preview is never absent from the left rail.
+        val previewNext = previewParts(lower).second.substringBefore('\'').takeIf { it in valid }
+        if (previewNext != null && previewNext !in ranks) {
+            if (topSyllable == null) topSyllable = previewNext
+            ranks[previewNext] = GroupRank(previewNext.length, Double.NEGATIVE_INFINITY, baseIndex + tailRanked.size)
+        }
         val literalNext = segmentFullPinyinDp(tail, valid).firstOrNull()?.takeIf { it in valid }
         if (literalNext != null && literalNext !in ranks) {
-            ranks[literalNext] = GroupRank(literalNext.length, Double.NEGATIVE_INFINITY, baseIndex + tailRanked.size)
+            ranks[literalNext] = GroupRank(literalNext.length, Double.NEGATIVE_INFINITY, baseIndex + tailRanked.size + 1)
         }
         if (ranks.isEmpty()) return emptyList()
         return ranks.entries
