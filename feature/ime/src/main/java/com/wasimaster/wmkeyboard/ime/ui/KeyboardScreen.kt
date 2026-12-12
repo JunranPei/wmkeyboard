@@ -4790,7 +4790,9 @@ private fun TopBar(
     // which needs the old node gone before the new one is placed.
     var showToolbar by remember { mutableStateOf(wantToolbar) }
     val barExit = remember { Animatable(1f) }
-    val liveGlideInstant = state.livePinyinGlidePreview.isNotEmpty()
+    val suggestionsShowing = state.suggestions.isNotEmpty() || state.emojiSuggestions.isNotEmpty()
+    val liveGlideInstant = state.livePinyinGlidePreview.isNotEmpty() && suggestionsShowing
+    val effectiveShowToolbar = showToolbar && !liveGlideInstant
     LaunchedEffect(wantToolbar, state.settings.reduceMotion, liveGlideInstant) {
         if (wantToolbar == showToolbar) {
             // Flipped back inside the fade — the surface that was leaving is
@@ -4820,14 +4822,13 @@ private fun TopBar(
     // fades the old candidates out over [StripContentFadeOutMs] instead of
     // blanking them the instant state empties. They refresh whenever real
     // candidates arrive and are held (behind alpha 0) once they leave.
-    val suggestionsShowing = state.suggestions.isNotEmpty() || state.emojiSuggestions.isNotEmpty()
     // Candidates are on screen only while the strip itself holds the row — not
     // when the toolbar or a panel does. The fade keys on this, not on the
     // candidates alone: candidates can already exist, hidden behind the
     // toolbar, so when the strip retakes the row (a toolbox close, the chevron
     // toggled back) they never "arrive" — a presence-keyed fade wouldn't fire
     // and they'd snap on at full strength over the still-sliding emoji.
-    val stripContentVisible = !showToolbar && suggestionsShowing
+    val stripContentVisible = !effectiveShowToolbar && suggestionsShowing
     // Held in a plain object and advanced *here*, in the composition that sees
     // the new candidates, rather than in four snapshot states written from an
     // effect afterwards. That is the same hazard the emoji row above documents
@@ -4953,7 +4954,7 @@ private fun TopBar(
         if (toolbarJustRevealed) 0f else toolsFade.value * barExit.value
     }
     /** The candidates' alpha: their own fade, dimmed by the bar's dissolve. */
-    val stripContentFade = { stripContentAlpha.value * barExit.value }
+    val stripContentFade = { if (liveGlideInstant) 1f else stripContentAlpha.value * barExit.value }
 
     // The suggestion strip lays out right-to-left for RTL scripts — Arabic,
     // Hebrew, Persian, Urdu, Thaana — so the first/best candidate sits on the
@@ -5020,7 +5021,7 @@ private fun TopBar(
     // before handing its row to the tools, so a space between two words does
     // not fold and unfold it. Compact dictation keeps it: that bar is the
     // session's only status.
-    val stripFolded = state.settings.toolbarBehavior.stripOnlyWithWords &&
+    val stripFolded = !liveGlideInstant && state.settings.toolbarBehavior.stripOnlyWithWords &&
         state.settings.toolbarBehavior.showStrip && placement == ToolbarPlacement.ALWAYS_ROW &&
         state.settings.toolbarBehavior.enabled && !hasSuggestions && emptySettled &&
         !state.voiceStripShown() && !stripForced
@@ -5044,7 +5045,7 @@ private fun TopBar(
             .height(if (stripFolded) 0.dp else stripHeight(state))
             .then(if (stripFolded) Modifier.clipToBounds() else Modifier)
             .graphicsLayer()
-            .barRowFill(if (showToolbar) toolbarFill else null),
+            .barRowFill(if (effectiveShowToolbar) toolbarFill else null),
     ) {
     if (state.moreSuggestions.isNotEmpty()) MoreSuggestionsPopup(state, moreHold)
     Row(
@@ -5317,7 +5318,7 @@ private fun TopBar(
                 }
             }
         }
-        if (showToolbar) {
+        if (effectiveShowToolbar) {
             // A tool the strip also keeps (the emoji, by default) never joins
             // the dissolve on the way out: it is the icon that survives the swap,
             // and it has to be solid at the moment it hands its position to the

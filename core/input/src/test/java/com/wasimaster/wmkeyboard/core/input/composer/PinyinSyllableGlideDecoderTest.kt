@@ -441,4 +441,119 @@ class PinyinSyllableGlideDecoderTest {
             lmRes.isNotEmpty() && lmRes[0].spelling == "wuqianwenzhuangtaixia",
         )
     }
+
+    @Test
+    fun rescuesRuGuoAndYouYuTaiELeWhenFingerTouchesAdjacentI() {
+        fun swipeLetters(letters: String): Pair<FloatArray, FloatArray> {
+            val rawPts = letters.map { qwerty.getValue(it) }
+            val xs = ArrayList<Float>()
+            val ys = ArrayList<Float>()
+            for (i in 0 until rawPts.size - 1) {
+                for (s in 0 until 8) {
+                    val frac = s / 8f
+                    xs.add(rawPts[i].first + (rawPts[i + 1].first - rawPts[i].first) * frac)
+                    ys.add(rawPts[i].second + (rawPts[i + 1].second - rawPts[i].second) * frac)
+                }
+            }
+            xs.add(rawPts.last().first)
+            ys.add(rawPts.last().second)
+            return xs.toFloatArray() to ys.toFloatArray()
+        }
+        // 1. User swipes "ru guo" but overshoots the first 'u' all the way onto adjacent 'i' ("riguo").
+        // Realistic LibIME nats: 如果 ~ -5.8, 日过 ~ -15.0 -> 如果 must win #1!
+        val (rxs, rys) = swipeLetters("riguo")
+        val ruGuoLm: (String, String?) -> Double? = { py, _ ->
+            when (py) {
+                "ru'guo" -> -5.8
+                "ri'guo" -> -15.0
+                "rui'guo" -> -16.0
+                else -> -8.0 * (py.count { it == '\'' } + 1)
+            }
+        }
+        val rgRes = PinyinSyllableGlideDecoder.decode(
+            xs = rxs, ys = rys, keyCenters = qwerty, keyWidthPx = keyWidth,
+            limit = 16, preview = false, rescoreWithLibime = true, lmScorer = ruGuoLm,
+        )
+        assertTrue(
+            "Expected ru'guo #1 even when 1st u touches i dead-center, got ${rgRes.take(5).map { it.syllables.joinToString("'") }}",
+            rgRes.isNotEmpty() && rgRes[0].spelling == "ruguo",
+        )
+
+        // 2. User swipes "you yu tai e le" with 'u' drifted 0.65 kw toward adjacent 'i' (closer to i than u).
+        // Realistic LibIME nats: 由于太饿了 ~ -13.0, 有一太饿了 ~ -21.5 -> 由于太饿了 must win #1!
+        val uDriftKeys = qwerty.toMutableMap().apply {
+            val (ux, uy) = qwerty.getValue('u')
+            val (ix, _) = qwerty.getValue('i')
+            put('u', (ux + (ix - ux) * 0.65f) to uy)
+        }
+        val rawPtsY = "youyutaiele".map { uDriftKeys.getValue(it) }
+        val yxsList = ArrayList<Float>()
+        val yysList = ArrayList<Float>()
+        for (i in 0 until rawPtsY.size - 1) {
+            for (s in 0 until 8) {
+                val frac = s / 8f
+                yxsList.add(rawPtsY[i].first + (rawPtsY[i + 1].first - rawPtsY[i].first) * frac)
+                yysList.add(rawPtsY[i].second + (rawPtsY[i + 1].second - rawPtsY[i].second) * frac)
+            }
+        }
+        yxsList.add(rawPtsY.last().first)
+        yysList.add(rawPtsY.last().second)
+        val yxs = yxsList.toFloatArray()
+        val yys = yysList.toFloatArray()
+        val youYuLm: (String, String?) -> Double? = { py, _ ->
+            when (py) {
+                "you'yu" -> -5.0
+                "you'yi" -> -9.5
+                "you'yu'tai" -> -8.5
+                "you'yu'tai'e" -> -11.5
+                "you'yu'tai'e'le" -> -13.0
+                "you'yi'tai'e'le" -> -21.5
+                "you'yu'tai'ye'le" -> -22.0
+                "you'yi'tai'er'le" -> -24.0
+                else -> -6.0 * (py.count { it == '\'' } + 1)
+            }
+        }
+        val yyRes = PinyinSyllableGlideDecoder.decode(
+            xs = yxs, ys = yys, keyCenters = qwerty, keyWidthPx = keyWidth,
+            limit = 16, preview = false, rescoreWithLibime = true, lmScorer = youYuLm,
+        )
+        assertTrue(
+            "Expected you'yu'tai'e'le #1 even when yu touches i, got ${yyRes.take(6).map { it.syllables.joinToString("'") }}",
+            yyRes.isNotEmpty() && yyRes[0].spelling == "youyutaiele",
+        )
+    }
+
+    @Test
+    fun longMultiSyllableBufferCapsFullSentencesAndShowsPrefixWords() {
+        CjkConfig.doublePinyin = DoublePinyinScheme.OFF
+        val buf = "jian'yi'xian'kan'kan'zui'ji'shou'bu'shui'lou'le'she'en'me'xin'xi"
+        val raw = listOf(
+            PinyinComposer.Cand("建议先看看最棘手不说漏了舍恩么信息", buf.length, buf.replace("'", ""), "建议先看看最棘手不说漏了舍恩么信息", remainder = ""),
+            PinyinComposer.Cand("江油县看看最棘手不说漏了舍恩么信息", buf.length, buf.replace("'", ""), "江油县看看最棘手不说漏了舍恩么信息", remainder = ""),
+            PinyinComposer.Cand("蒋攸铦看看最棘手不说漏了舍恩么信息", buf.length, buf.replace("'", ""), "蒋攸铦看看最棘手不说漏了舍恩么信息", remainder = ""),
+            PinyinComposer.Cand("建议先看看最忌受不说漏了舍恩么信息", buf.length, buf.replace("'", ""), "建议先看看最忌受不说漏了舍恩么信息", remainder = ""),
+            PinyinComposer.Cand("建议先看看最棘手", 27, "jianyixiankankanzuijishou", "建议先看看最棘手", remainder = "bu'shui'lou'le'she'en'me'xin'xi"),
+            PinyinComposer.Cand("建议", 8, "jianyi", "建议", remainder = "xian'kan'kan'zui'ji'shou'bu'shui'lou'le'she'en'me'xin'xi"),
+            PinyinComposer.Cand("建议先", 13, "jianyixian", "建议先", remainder = "kan'kan'zui'ji'shou'bu'shui'lou'le'she'en'me'xin'xi"),
+            PinyinComposer.Cand("简易", 8, "jianyi", "简易", remainder = "xian'kan'kan'zui'ji'shou'bu'shui'lou'le'she'en'me'xin'xi"),
+            PinyinComposer.Cand("建", 5, "jian", "建", remainder = "yi'xian'kan'kan'zui'ji'shou'bu'shui'lou'le'she'en'me'xin'xi"),
+        )
+        val shaped = PinyinComposer.shapeMultiSyllableCandidates(
+            buffer = buf,
+            context = null,
+            strokes = emptyList(),
+            ranked = raw,
+            limit = 32,
+            lockedEnd = 0,
+            lockedSyllables = emptyList(),
+        )
+        val texts = shaped.map { it.text }
+        val longCount = texts.count { it.length >= 5 }
+        assertEquals("Long 4+ char buffers must keep strictly 1 full sentence and drop 5+ char partials: $texts", 1, longCount)
+        assertEquals("建议先看看最棘手不说漏了舍恩么信息", texts[0])
+        assertEquals("建议", texts[1])
+        assertEquals("建议先", texts[2])
+        assertEquals("简易", texts[3])
+        assertEquals("建", texts[4])
+    }
 }

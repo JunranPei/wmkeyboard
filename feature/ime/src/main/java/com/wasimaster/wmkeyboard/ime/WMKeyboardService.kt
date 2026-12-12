@@ -6673,7 +6673,7 @@ open class WMKeyboardService : InputMethodService() {
                 // Chinese Pinyin options the composer reads at call time (it stays a
                 // parameter-less singleton). Pushed from the same block, like above.
                 CjkConfig.pinyinDecodingMode = settings.cjk.pinyinDecodingMode
-                if (settings.cjk.pinyinDecodingMode == PinyinDecodingMode.LIBIME && !LibimePinyin.available) {
+                if (settings.cjk.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL && !LibimePinyin.available) {
                     serviceScope.launch(Dispatchers.IO) { LibimeAssets.initialize(this@WMKeyboardService) }
                 }
                 CjkConfig.jianpin = settings.cjk.pinyinJianpin
@@ -29296,7 +29296,7 @@ open class WMKeyboardService : InputMethodService() {
                     }
                 }
             }
-            if (CjkConfig.pinyinDecodingMode == PinyinDecodingMode.LIBIME) {
+            if (CjkConfig.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL) {
                 LibimeAssets.initialize(this@WMKeyboardService)
             }
             if (stale("pinyin", "zh")) {

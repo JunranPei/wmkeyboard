@@ -257,7 +257,7 @@ internal fun ObserveCandidateFirstRow(list: LazyListState) {
             val info = list.layoutInfo
             (info.visibleItemsInfo.filter {
                 it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset
-            }.maxOfOrNull { it.index + 1 } ?: 0)
+            }.maxOfOrNull { it.index + 1 } ?: if (info.visibleItemsInfo.isNotEmpty()) 1 else 0)
         }.collect { count -> panel.firstRowCount = count }
     }
 }

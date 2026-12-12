@@ -32,7 +32,7 @@ object PinyinSyllableGlideDecoder {
     private const val START_LETTER_MAX_COST = 3.8f
     private const val INNER_LETTER_MAX_COST = 3.8f
     private const val MAX_EDGE_COST = 8.5f
-    private const val OVER_TRAVEL_WEIGHT = 1.80f
+    private const val OVER_TRAVEL_WEIGHT = 1.45f
     private const val UNDER_TRAVEL_WEIGHT = 0.05f
     private const val CHORD_DEV_WEIGHT = 2.40f
     private const val CHORD_DEV_TOLERANCE = 0.28f
@@ -45,12 +45,12 @@ object PinyinSyllableGlideDecoder {
     private const val START_ANCHOR_WEIGHT = 0.40f
     private const val END_ANCHOR_WEIGHT = 0.40f
     private const val CORNER_BONUS = 0.22f
-    private const val STRAIGHT_PASS_START_PENALTY = 0.45f
-    private const val STRAIGHT_PASS_END_PENALTY = 0.25f
+    private const val STRAIGHT_PASS_START_PENALTY = 0.25f
+    private const val STRAIGHT_PASS_END_PENALTY = 0.0f
     private const val SHAPE_SAMPLES = 24
     private const val SHAPE_WEIGHT = 0.65
     private const val INLINE_LM_WEIGHT = 0.28
-    private const val MAX_INLINE_LM_CALLS = 56
+    private const val MAX_INLINE_LM_CALLS = 80
     private const val MAX_INLINE_LM_PER_BUCKET = 16
     private const val MAX_SYLLABLE_SPAN_KW = 28.0f
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
@@ -238,19 +238,26 @@ object PinyinSyllableGlideDecoder {
             }
         }
 
-        // 2. Precompute corner sharpness (turning-angle anchor bonus) and point-to-key costs.
+        // 2. Precompute corner sharpness (turning-angle anchor bonus) using both 1-step and 2-step
+        //    windows so tight turns (e.g. u->y->u) and gentle rounded corners are both preserved.
         val cornerSharpness = FloatArray(numSamples)
-        for (t in 2 until numSamples - 2) {
-            val ax = sx[t] - sx[t - 2]
-            val ay = sy[t] - sy[t - 2]
-            val bx = sx[t + 2] - sx[t]
-            val by = sy[t + 2] - sy[t]
-            val la = sqrt(ax * ax + ay * ay)
-            val lb = sqrt(bx * bx + by * by)
-            if (la > 1e-4f && lb > 1e-4f) {
-                val cosTheta = (ax * bx + ay * by) / (la * lb)
-                cornerSharpness[t] = ((0.65f - cosTheta) / 0.65f).coerceIn(0f, 1f)
+        for (t in 1 until numSamples - 1) {
+            var best = 0f
+            for (w in 1..2) {
+                if (t - w < 0 || t + w >= numSamples) continue
+                val ax = sx[t] - sx[t - w]
+                val ay = sy[t] - sy[t - w]
+                val bx = sx[t + w] - sx[t]
+                val by = sy[t + w] - sy[t]
+                val la = sqrt(ax * ax + ay * ay)
+                val lb = sqrt(bx * bx + by * by)
+                if (la > 1e-4f && lb > 1e-4f) {
+                    val cosTheta = (ax * bx + ay * by) / (la * lb)
+                    val s = ((0.65f - cosTheta) / 0.65f).coerceIn(0f, 1f)
+                    if (s > best) best = s
+                }
             }
+            cornerSharpness[t] = best
         }
         val invTwoSigma2 = 1f / (2f * SIGMA * SIGMA)
         val pointCost = Array(26) { c ->
@@ -271,20 +278,24 @@ object PinyinSyllableGlideDecoder {
         val maxStepGap = (11.5f / stepArc).toInt().coerceIn(8, 44)
         val maxTransSteps = (MAX_TRANSITION_SPAN_KW / stepArc).toInt().coerceIn(6, numSamples - 1)
         val travelSlack = 0.55f * stepArc
+        val transTravelSlack = maxOf(0.55f * stepArc, 0.80f)
 
-        // Precompute chord-deviation penalty once for all reachable (pt, t) pairs so inner DP/beam
-        // loops do an O(1) array lookup instead of recomputing point-to-segment distances millions of times.
+        // Precompute chord-length and chord-deviation penalties once for all reachable (pt, t) pairs
+        // so inner DP/beam loops do O(1) lookups instead of recomputing distances repeatedly.
         val maxChordSpan = maxOf(maxStepGap, maxTransSteps)
+        val chordLenTable = FloatArray(numSamples * numSamples)
         val chordDevTable = FloatArray(numSamples * numSamples)
-        for (pt in 0 until numSamples - 3) {
+        for (pt in 0 until numSamples - 1) {
             val x0 = sx[pt]
             val y0 = sy[pt]
             val rowOff = pt * numSamples
             val tHi = min(numSamples - 1, pt + maxChordSpan)
-            for (t in pt + 3..tHi) {
+            for (t in pt + 1..tHi) {
                 val dx = sx[t] - x0
                 val dy = sy[t] - y0
                 val len2 = dx * dx + dy * dy
+                chordLenTable[rowOff + t] = sqrt(len2)
+                if (t < pt + 3) continue
                 var maxD2 = 0f
                 if (len2 < 1e-6f) {
                     for (k in pt + 1 until t) {
@@ -310,11 +321,18 @@ object PinyinSyllableGlideDecoder {
             }
         }
 
-        fun travelCost(actual: Float, ideal: Float): Float {
-            val diff = actual - ideal
+        // Only soften straight-line overshoot on short adjacent-key moves (ideal <= 2.2 kw, e.g. y->u
+        // drifting toward i) where endpoint drift is already penalized by pointCost, without loosening
+        // long-span geometric discrimination (e.g. w->o vs e->i, q->i vs q->u).
+        fun travelCost(actual: Float, ideal: Float, chordLen: Float, slack: Float = travelSlack): Float {
+            val overRef = if (ideal <= 2.2f && chordLen > ideal) {
+                ideal + 0.55f * (chordLen - ideal)
+            } else {
+                ideal
+            }
             return when {
-                diff > travelSlack -> OVER_TRAVEL_WEIGHT * (diff - travelSlack)
-                diff < -travelSlack -> UNDER_TRAVEL_WEIGHT * (-diff - travelSlack)
+                actual - overRef > slack -> OVER_TRAVEL_WEIGHT * (actual - overRef - slack)
+                ideal - actual > slack -> UNDER_TRAVEL_WEIGHT * (ideal - actual - slack)
                 else -> 0f
             }
         }
@@ -372,19 +390,34 @@ object PinyinSyllableGlideDecoder {
                     if (maxEdges > 1) {
                         var bestT2 = -1
                         var bestC2 = Float.POSITIVE_INFINITY
+                        var bestCornerT = -1
+                        var bestCornerC = Float.POSITIVE_INFINITY
                         for (t in prevMin..prevMax) {
-                            if (kotlin.math.abs(t - bestT1) < 2) continue
+                            val sep = kotlin.math.abs(t - bestT1)
+                            if (sep < 2) continue
                             val c = prevRow[t]
                             if (c >= 1e8f) continue
                             val endPassPen = if (t < numSamples - 3) STRAIGHT_PASS_END_PENALTY * (1f - cornerSharpness[t]) else 0f
                             val totalC = c + node.priorCost + lenAdjust + endPassPen
-                            if (totalC < bestC2) {
+                            if (cornerSharpness[t] >= 0.45f && totalC < bestCornerC) {
+                                bestCornerC = totalC
+                                bestCornerT = t
+                            }
+                            if (sep >= 3 && totalC < bestC2) {
                                 bestC2 = totalC
                                 bestT2 = t
                             }
                         }
-                        if (bestT2 >= 0 && bestC2 <= maxEdgeCost && bestC2 <= bestC1 + 2.5f) {
-                            list.add(SylEdge(t0, bestT2, syl, firstChar, prevChar, bestC2))
+                        val pickT2 = if (bestCornerT >= 0 && bestCornerC <= maxEdgeCost && bestCornerC <= bestC1 + 3.2f) {
+                            bestCornerT
+                        } else if (bestT2 >= 0 && bestC2 <= maxEdgeCost && bestC2 <= bestC1 + 3.2f) {
+                            bestT2
+                        } else {
+                            -1
+                        }
+                        if (pickT2 >= 0) {
+                            val pickC2 = if (pickT2 == bestCornerT) bestCornerC else bestC2
+                            list.add(SylEdge(t0, pickT2, syl, firstChar, prevChar, pickC2))
                         }
                     }
                 }
@@ -417,7 +450,8 @@ object PinyinSyllableGlideDecoder {
                         val base = prevRow[pt]
                         if (base >= 1e8f) continue
                         val actual = (t - pt) * stepArc
-                        val travel = travelCost(actual, ideal) + chordDevTable[pt * numSamples + t]
+                        val cell = pt * numSamples + t
+                        val travel = travelCost(actual, ideal, chordLenTable[cell]) + chordDevTable[cell]
                         val cand = base + travel
                         if (cand < best) best = cand
                     }
@@ -455,9 +489,9 @@ object PinyinSyllableGlideDecoder {
                 // Allow longer syllables (e.g. nian, wang, zhuang) proportionally more cumulative
                 // trajectory budget so a short 2-letter prefix (e.g. ni) cannot evict them.
                 list.removeAll { it.cost > baseCost + 3.8f + 1.5f * (it.syllable.length - 2).coerceAtLeast(0) }
-                if (list.size > 40) {
+                if (list.size > 56) {
                     list.sortBy { it.cost - 0.6f * (it.syllable.length - 2).coerceAtLeast(0) }
-                    list.subList(40, list.size).clear()
+                    list.subList(56, list.size).clear()
                 }
             }
         }
@@ -668,7 +702,8 @@ object PinyinSyllableGlideDecoder {
                                 }
                             }
                             val straightPassPen = STRAIGHT_PASS_START_PENALTY * (1f - cornerSharpness[tNext])
-                            (travelCost(actual, ideal) + chordPen + vPen + vowelRepeatPen + vowelDirPen + straightPassPen).coerceAtLeast(0f)
+                            val transChordLen = chordLenTable[t * numSamples + tNext]
+                            (travelCost(actual, ideal, transChordLen, transTravelSlack) + chordPen + vPen + vowelRepeatPen + vowelDirPen + straightPassPen).coerceAtLeast(0f)
                         }
                         if (transCost > 8.5f) continue
                         val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY
@@ -696,7 +731,7 @@ object PinyinSyllableGlideDecoder {
                 val parent = st.prev
                 if (parent != null && parent.sylCount >= 2 && topParents.add(parent.joinedPinyin)) {
                     cachedLmScore(parent.joinedPinyin, respectInlineBudget = true)
-                    if (topParents.size >= 14 || inlineLmCalls >= MAX_INLINE_LM_CALLS) break
+                    if (topParents.size >= 22 || inlineLmCalls >= MAX_INLINE_LM_CALLS) break
                 }
             }
             if (topParents.isNotEmpty()) {
@@ -721,7 +756,7 @@ object PinyinSyllableGlideDecoder {
         val seenSpellings = HashSet<String>(limit * 4)
         val finalPrefixCounts = HashMap<String, Int>(64)
         val rescorePool = if (activeLm != null) {
-            if (totalArc >= 14f) minOf(28, maxOf(limit, 24)) else minOf(18, maxOf(limit, 16))
+            if (totalArc >= 14f) minOf(36, maxOf(limit, 32)) else minOf(32, maxOf(limit, 28))
         } else {
             limit
         }
@@ -730,10 +765,11 @@ object PinyinSyllableGlideDecoder {
             if (geoBest.size >= 8 && st.cost > bestGeoCost + 6.5f) break
             val sp = st.fullSpelling
             if (!seenSpellings.add(sp)) continue
-            if (st.sylCount >= 4) {
+            if (st.sylCount >= 2) {
                 val parentKey = st.prev?.fullSpelling.orEmpty()
                 val pCount = finalPrefixCounts[parentKey] ?: 0
-                if (geoBest.size >= 8 && pCount >= 4) continue
+                val maxPerParent = if (st.sylCount >= 4) 4 else 3
+                if (geoBest.size >= 6 && pCount >= maxPerParent) continue
                 finalPrefixCounts[parentKey] = pCount + 1
             }
             bestBeamBySpelling[sp] = st
@@ -831,15 +867,15 @@ object PinyinSyllableGlideDecoder {
             val joined = cand.syllables.joinToString("'")
             val lmScore = cachedLmScore(joined, respectInlineBudget = false)
             val shapePen = SHAPE_WEIGHT * shapeDistance(cand.spelling)
-            // Balance geometry (-2.00) and LibIME LM (+0.65) so a 1-key touch drift (e.g. touching 'i'
-            // when swiping "you yu tai e le") is still rescued by strong sentence probability, while
-            // keeping per-syllable bonus gentle (1.65) so 1-syllable words (xia) aren't split (xi'ya).
+            // Balance geometry (-1.85) and LibIME LM (+0.78) so a 1-key touch drift (e.g. touching 'i'
+            // when swiping "ru guo" or "you yu tai e le") is rescued by strong sentence probability,
+            // while keeping per-syllable bonus gentle (1.65) so 1-syllable words (xia) aren't split (xi'ya).
             val combined = if (lmScore != null && lmScore.isFinite()) {
                 val sylBonus = 2.2 + 1.65 * arcScale * (cand.syllables.size - 1)
                 val balancedLm = lmScore + sylBonus
-                -2.00 * cand.geoCost - shapePen + 0.65 * balancedLm
+                -1.85 * cand.geoCost - shapePen + 0.78 * balancedLm
             } else {
-                -2.00 * cand.geoCost - shapePen - 18.0
+                -1.85 * cand.geoCost - shapePen - 18.0
             }
             cand.copy(score = combined)
         }.sortedByDescending { it.score }

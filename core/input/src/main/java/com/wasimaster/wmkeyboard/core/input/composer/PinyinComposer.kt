@@ -1263,7 +1263,171 @@ object PinyinComposer : Composer {
         // picked for `wo` last week moves up among the single characters, not
         // above every reading of the four letters typed (#580).
         // Counted by the decoder's own text, which is what a pick is learned as.
-        return CjkLearning.rank(NAMESPACE, decoded, { it.source }, { it.reading }, { it.text }, { it.consumed })
+        val ranked = CjkLearning.rank(NAMESPACE, decoded, { it.source }, { it.reading }, { it.text }, { it.consumed })
+        return shapeMultiSyllableCandidates(buffer, context, strokes, ranked, limit, lockedEnd, lockedSyllables)
+    }
+
+    /**
+     * Enforces Gboard-style candidate composition uniformly across all decoding modes
+     * (`LIBIME`, `ENHANCED`, and `ORIGINAL`):
+     * - For 4+ char full sentences, keep strictly 1 full sentence (never a wall of 4–20 long sentences).
+     * - Suppress 5+ char partial sentences and cap 4-char partial phrases to at most 1.
+     * - Enrich long unlocked buffers (4+ syllables) with 2- and 3-syllable dictionary/LM prefix words
+     *   so natural 2–3 char words appear immediately after the single top full sentence.
+     */
+    internal fun shapeMultiSyllableCandidates(
+        buffer: String,
+        context: String?,
+        strokes: List<PinyinGlide.Stroke>,
+        ranked: List<Cand>,
+        limit: Int,
+        lockedEnd: Int,
+        lockedSyllables: List<String>,
+    ): List<Cand> {
+        if (ranked.isEmpty() || !fullPinyin) return ranked
+        val trimmed = buffer.trim('\'')
+        val isSingleValidSyllable = '\'' !in trimmed && trimmed in PinyinSyllables.valid
+        if (isSingleValidSyllable && lockedSyllables.isEmpty()) return ranked
+
+        val fullMultiAll = ArrayList<Cand>()
+        val shortPrefix = ArrayList<Cand>()
+        val fourCharPrefix = ArrayList<Cand>()
+        val singles = ArrayList<Cand>()
+        val seen = HashSet<String>(ranked.size * 2)
+
+        for (c in ranked) {
+            if (!seen.add(c.text)) continue
+            val charLen = c.text.codePointCount(0, c.text.length)
+            val isFull = c.remainder?.isEmpty() ?: (c.consumed >= buffer.length)
+            when {
+                charLen <= 1 -> singles.add(c)
+                isFull -> fullMultiAll.add(c)
+                charLen in 2..3 -> shortPrefix.add(c)
+                charLen == 4 -> fourCharPrefix.add(c)
+                // Suppress 5+ char partial sentences (keep the strip & panel focused on words).
+            }
+        }
+
+        val topFullLen = fullMultiAll.firstOrNull()?.text?.let { it.codePointCount(0, it.length) } ?: 0
+        val maxFull = when {
+            topFullLen >= 4 -> 1
+            topFullLen == 3 -> 2
+            else -> 5
+        }
+        val fullMulti = fullMultiAll.take(maxFull)
+
+        // When the unlocked tail has 4+ syllables and the full-buffer decode didn't surface enough
+        // 2–3 char prefix words (e.g. NBest full sentences filled the top-N budget on a 10–17 syllable
+        // swipe, or Lattice coverageOrder focused on long spans), query the leading 2- and 3-syllable
+        // spans directly so real 2–3 char words always appear right after the single top full sentence.
+        val tail = buffer.substring(lockedEnd.coerceIn(0, buffer.length)).trimStart('\'')
+        val tailOffset = buffer.length - tail.length
+        val valid = PinyinSyllables.valid
+        val tailSegs = if (tail.isNotEmpty() && valid.isNotEmpty()) segmentFullPinyinDp(tail, valid) else emptyList()
+        val totalSegCount = lockedSyllables.size + tailSegs.size
+        if (lockedSyllables.size <= 2 && totalSegCount >= 4 && shortPrefix.size < 12) {
+            val prefixSeen = HashSet<String>(fullMulti.size + shortPrefix.size + 16)
+            for (c in fullMulti) prefixSeen.add(c.text)
+            for (c in shortPrefix) prefixSeen.add(c.text)
+            val extraShort = ArrayList<Cand>()
+
+            fun collectPrefix(
+                prefixReading: String,
+                joinedReading: String,
+                consumedLen: Int,
+                maxWords: Int,
+                altRemainder: String? = null,
+            ) {
+                if (prefixReading.isEmpty() || consumedLen <= 0 || consumedLen >= buffer.length) return
+                val raw = ArrayList<Pair<String, Double>>(maxWords * 2)
+                if ((libimeDecoding || enhancedDecoding) && CjkConfig.jianpin && LibimePinyin.available) {
+                    val libHits = LibimePinyin.decode(joinedReading, context, emptyList(), emptyList(), maxWords * 2)
+                        .orEmpty()
+                        .filter { (it.remainder?.isEmpty() ?: (it.consumed >= joinedReading.length)) && it.text.codePointCount(0, it.text.length) in 2..3 }
+                    for (h in libHits) raw.add(h.text to h.score)
+                }
+                if (raw.size < maxWords && !CjkDictionaries.pinyin.isEmpty) {
+                    val dictHits = CjkDictionaries.pinyin.exact(prefixReading)
+                        .filter { it.codePointCount(0, it.length) in 2..3 }
+                    for ((idx, w) in dictHits.withIndex()) {
+                        raw.add(w to (-100.0 - idx.toDouble()))
+                    }
+                }
+                var added = 0
+                for ((word, score) in raw) {
+                    for (form in HanVariant.traditionalForms(word)) {
+                        if (!prefixSeen.add(form)) continue
+                        extraShort.add(
+                            Cand(
+                                text = form,
+                                consumed = consumedLen,
+                                reading = prefixReading,
+                                source = word,
+                                remainder = altRemainder,
+                                score = score,
+                            ),
+                        )
+                        added++
+                        if (added >= maxWords) break
+                    }
+                    if (added >= maxWords) break
+                }
+            }
+
+            fun consumedSpanInTail(sylCount: Int): Int {
+                if (sylCount <= 0) return 0
+                if (sylCount > tailSegs.size) return -1
+                var pos = 0
+                for (i in 0 until sylCount) {
+                    while (pos < tail.length && tail[pos] == '\'') pos++
+                    val s = tailSegs[i]
+                    if (pos + s.length > tail.length) return -1
+                    pos += s.length
+                }
+                while (pos < tail.length && tail[pos] == '\'') pos++
+                return pos
+            }
+
+            val allSegs = lockedSyllables + tailSegs
+            // 2-syllable words first (most useful in Gboard: e.g. 建议, 简易, 检验), then 3-syllable words (建议先).
+            val p2TailCount = (2 - lockedSyllables.size).coerceAtLeast(0)
+            val p2Span = consumedSpanInTail(p2TailCount)
+            val p2End = if (p2Span >= 0) (if (p2TailCount == 0) lockedEnd else tailOffset + p2Span) else -1
+            if (p2End in 1 until buffer.length) {
+                val p2Segs = allSegs.take(2)
+                collectPrefix(p2Segs.joinToString(""), p2Segs.joinToString("'"), p2End, maxWords = 10)
+            }
+            val p3TailCount = (3 - lockedSyllables.size).coerceAtLeast(0)
+            val p3Span = consumedSpanInTail(p3TailCount)
+            val p3End = if (p3Span >= 0) (if (p3TailCount == 0) lockedEnd else tailOffset + p3Span) else -1
+            if (p3End in 1 until buffer.length) {
+                val p3Segs = allSegs.take(3)
+                collectPrefix(p3Segs.joinToString(""), p3Segs.joinToString("'"), p3End, maxWords = 4)
+            }
+
+            // Also enrich 2-syllable words for the top confusion-network slot alternative of syllable 0
+            // when unlocked (e.g. jiang alongside jian -> 江油, 讲义).
+            if (lockedSyllables.isEmpty()) {
+                val leadSlot = strokes.firstOrNull { it.start == tailOffset }?.slots?.firstOrNull { it.start == 0 }
+                val alt0 = leadSlot?.alternatives?.firstOrNull()?.spelling
+                if (alt0 != null && alt0 != tailSegs[0] && alt0 in valid && p2End in 1 until buffer.length) {
+                    val altP2 = alt0 + tailSegs[1]
+                    val altJoined = "$alt0'${tailSegs[1]}"
+                    val altRem = buffer.substring(p2End)
+                    collectPrefix(altP2, altJoined, p2End, maxWords = 3, altRemainder = altRem)
+                }
+            }
+            if (extraShort.isNotEmpty()) {
+                shortPrefix.addAll(extraShort)
+            }
+        }
+
+        val out = ArrayList<Cand>(minOf(limit, fullMulti.size + shortPrefix.size + 1 + singles.size))
+        out.addAll(fullMulti)
+        out.addAll(shortPrefix.take(20))
+        out.addAll(fourCharPrefix.take(1))
+        out.addAll(singles)
+        return out.distinctBy { it.text }.take(limit)
     }
 
     override val adjustsChoices: Boolean get() = true
@@ -1476,7 +1640,7 @@ object PinyinComposer : Composer {
         return if (extras.isEmpty()) base else (base + extras).take(EXPANDED_LIMIT)
     }
 
-    private data class Cand(
+    internal data class Cand(
         val text: String,
         val consumed: Int,
         val reading: String,
