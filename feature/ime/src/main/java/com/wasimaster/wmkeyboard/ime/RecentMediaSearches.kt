@@ -2,6 +2,7 @@ package com.wasimaster.wmkeyboard.ime
 
 import android.content.Context
 import com.wasimaster.wmkeyboard.core.directboot.DirectBoot
+import com.wasimaster.wmkeyboard.core.util.SnapshotFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,8 +93,8 @@ class RecentMediaSearches internal constructor(private val file: () -> File?) {
         val written = next.on && runCatching {
             target.parentFile?.mkdirs()
             part.writeText(json.encodeToString(Searches.serializer(), next))
-            part.renameTo(target)
-        }.getOrDefault(false)
+            SnapshotFile.replaceAtomically(part, target)
+        }.isSuccess
         if (!written) {
             part.delete()
             if (forget) target.delete()

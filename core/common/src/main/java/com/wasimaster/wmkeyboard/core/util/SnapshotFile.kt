@@ -1,6 +1,10 @@
 package com.wasimaster.wmkeyboard.core.util
 
+import android.annotation.SuppressLint
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -122,10 +126,7 @@ class SnapshotFile(val file: File) {
                 backup.delete()
                 file.renameTo(backup)
             }
-            if (!part.renameTo(file)) {
-                part.delete()
-                error("could not replace ${file.name}")
-            }
+            replaceAtomically(part, file)
         }
 
         /**
@@ -136,9 +137,19 @@ class SnapshotFile(val file: File) {
             file.parentFile?.mkdirs()
             val part = File(file.parentFile, file.name + ".part")
             part.writeText(text)
-            if (!part.renameTo(file)) {
+            replaceAtomically(part, file)
+        }
+
+        /** Moves a staged sibling over the live file, removing the staged file on failure. */
+        @SuppressLint("NewApi") // The NIO fallback runs only on Windows, including JVM tests.
+        fun replaceAtomically(part: File, file: File) {
+            if (part.renameTo(file)) return
+            try {
+                if (File.separatorChar != '\\') throw IOException("could not replace ${file.name}")
+                // File.renameTo cannot replace an existing destination on Windows.
+                Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
                 part.delete()
-                error("could not replace ${file.name}")
             }
         }
     }

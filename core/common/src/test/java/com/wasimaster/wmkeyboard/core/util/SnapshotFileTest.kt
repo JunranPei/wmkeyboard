@@ -24,6 +24,15 @@ class SnapshotFileTest {
     }
 
     @Test
+    fun aNewSnapshotReplacesAnExistingFile() {
+        val file = SnapshotFile(target())
+        assertTrue(file.write(file.ticket()) { "one" })
+        assertTrue(file.write(file.ticket()) { "two" })
+        assertEquals("two", target().readText())
+        assertFalse(File(target().parentFile, "store.json.part").exists())
+    }
+
+    @Test
     fun anOlderSnapshotFinishingLastDoesNotOverwriteANewerOne() {
         val file = SnapshotFile(target())
         val older = file.ticket()
