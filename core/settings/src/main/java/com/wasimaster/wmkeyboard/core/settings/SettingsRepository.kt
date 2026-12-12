@@ -17038,7 +17038,7 @@ class SettingsRepository(private val context: Context) {
             pinyinDecodingMode = p[PINYIN_DECODING_MODE]
                 ?.let { name -> PinyinDecodingMode.entries.firstOrNull { it.name == name } }
                 ?: when (p[PINYIN_ENHANCED_DECODING]) {
-                    true -> PinyinDecodingMode.ENHANCED
+                    true -> PinyinDecodingMode.LIBIME
                     false -> PinyinDecodingMode.ORIGINAL
                     null -> defaults.cjk.pinyinDecodingMode
                 },

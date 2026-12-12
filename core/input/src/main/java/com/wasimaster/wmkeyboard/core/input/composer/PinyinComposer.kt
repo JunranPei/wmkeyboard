@@ -1314,6 +1314,39 @@ object PinyinComposer : Composer {
             topFullLen == 3 -> 2
             else -> 5
         }
+        // In ENHANCED (built-in lattice) mode, the static CC-CEDICT unigram/small-bigram model can
+        // rank unnatural splits (e.g. 不要改东 / 不要改懂) above the true phrase (不要改动).
+        // When LibIME is loaded, consult it for 3+ char full sentences (keeping any user-learned
+        // exact full-buffer picks first) so the kept top sentence reflects the Chinese LM.
+        if (!libimeDecoding && enhancedDecoding && CjkConfig.jianpin && LibimePinyin.available && topFullLen >= 3) {
+            val lmFull = LibimePinyin.decode(buffer, context, strokes, emptyList(), maxFull + 2, lockedEnd, lockedSyllables)
+                .orEmpty()
+                .filter {
+                    (it.remainder?.isEmpty() ?: (it.consumed >= buffer.length)) &&
+                        it.text.codePointCount(0, it.text.length) >= 2
+                }
+            if (lmFull.isNotEmpty()) {
+                val cleanFull = buffer.replace("'", "")
+                val learnedExact = CjkLearning.store?.wordsFor(NAMESPACE, cleanFull)?.mapTo(HashSet()) { it.first }.orEmpty()
+                val promoted = ArrayList<Cand>(fullMultiAll.size + lmFull.size)
+                val seenFull = HashSet<String>()
+                for (c in fullMultiAll) {
+                    if (c.source in learnedExact && seenFull.add(c.text)) promoted.add(c)
+                }
+                for (c in lmFull) {
+                    for (form in HanVariant.traditionalForms(c.text)) {
+                        if (seenFull.add(form)) {
+                            promoted.add(Cand(form, c.consumed, c.reading, c.text, remainder = c.remainder, score = c.score))
+                        }
+                    }
+                }
+                for (c in fullMultiAll) {
+                    if (seenFull.add(c.text)) promoted.add(c)
+                }
+                fullMultiAll.clear()
+                fullMultiAll.addAll(promoted)
+            }
+        }
         val fullMulti = fullMultiAll.take(maxFull)
 
         // When the unlocked tail has 4+ syllables and the full-buffer decode didn't surface enough
