@@ -1,5 +1,7 @@
 package com.wasimaster.wmkeyboard.core.input.composer
 
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinGlide.syllableAlignment
+
 /**
  * Full pinyin as a [Lattice.Graph]: every way of splitting the buffer that is
  * worth decoding, instead of the one [PinyinSyllables.segment] picks (#580).
@@ -556,6 +558,7 @@ internal object EnhancedPinyinGraph {
                 val mapped = arrayOfNulls<GlideNode>(branch.consumed.size)
                 mapped[0] = first
                 mapped[branch.end] = last
+                val aligned = stroke.syllableAlignment(spelling, valid).associate { (raw, alt) -> alt to raw }
                 for (index in 1 until branch.end) {
                     if (!reachesEnd[index]) continue
                     val offset = branch.consumed[index]
@@ -566,7 +569,9 @@ internal object EnhancedPinyinGraph {
                         // Prefer an exact shared suffix. Otherwise preserve the
                         // corrected suffix explicitly when the user picks it.
                         val shared = stroke.typed.length - tail.length
-                        stroke.start + if (shared in 1 until stroke.typed.length && stroke.typed.endsWith(tail)) {
+                        stroke.start + if (offset in aligned) {
+                            aligned.getValue(offset)
+                        } else if (shared in 1 until stroke.typed.length && stroke.typed.endsWith(tail)) {
                             shared
                         } else {
                             (position.toInt() - stroke.start).coerceIn(1, stroke.typed.length - 1)

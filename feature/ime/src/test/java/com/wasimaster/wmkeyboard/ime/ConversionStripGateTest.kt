@@ -147,12 +147,12 @@ class ConversionStripGateTest {
 
     /**
      * The strip is decoded off the main thread, so it can still show the list
-     * for the buffer as it was a keystroke ago. A tap on it commits by
+     * for the buffer as it was a keystroke ago. A tap on it resolves by
      * position, and a position from an old list points into the new one at
      * something else — the tap has to fall back to the candidate's text.
      */
     @Test
-    fun `a tap on a strip a keystroke behind commits the candidate tapped`() {
+    fun `a tap on a strip a keystroke behind stages the candidate tapped`() {
         PinyinSyllables.valid = setOf("ni", "hao")
         CjkDictionaries.pinyin = ConversionDictionary.parse(sequenceOf("ni\t你\t100", "hao\t好\t100", "nihao\t你好\t200"))
         val editor = RecordingEditor()
@@ -168,8 +168,8 @@ class ConversionStripGateTest {
         val staleIndex = service.uiState.value.suggestions.indexOf("你好")
         service.onCandidateTapped("你", staleIndex)
 
-        assertEquals("你", editor.typed)
-        // "hao" is still being composed behind it.
-        assertTrue(editor.text.toString(), editor.text.length > 1)
+        assertEquals("你", service.uiState.value.composingStagedHanzi)
+        assertEquals("hao", service.uiState.value.composingUnlockedSuffix)
+        assertEquals("你hao", editor.text.toString())
     }
 }

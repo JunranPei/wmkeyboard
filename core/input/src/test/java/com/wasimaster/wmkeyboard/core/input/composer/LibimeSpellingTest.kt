@@ -33,6 +33,32 @@ class LibimeSpellingTest {
         assertTrue(both.offsets.asList().zipWithNext().all { (a,b) -> a<=b })
     }
 
+    @Test fun partialPickFromAnAlternateSpellingKeepsTheOriginalSyllableBoundary() {
+        val previous = PinyinSyllables.valid
+        try {
+            PinyinSyllables.valid = setOf("bai", "bao", "he", "yuan", "yan")
+            val paths = LibimePinyin.spellings("baiheyuan", listOf(stroke(0, "baiheyuan", "baoheyan")), emptyList())
+            val alternative = paths.first { it.text == "baoheyan" }
+            assertEquals(5, alternative.offsets[5])
+            assertEquals(9, alternative.offsets.last())
+        } finally {
+            PinyinSyllables.valid = previous
+        }
+    }
+
+    @Test fun aSplitSyllableKeepsTheBoundaryBeforeAnUnchangedSuffix() {
+        val previous = PinyinSyllables.valid
+        try {
+            PinyinSyllables.valid = setOf("yuan", "yu", "yan", "ma")
+            val paths = LibimePinyin.spellings("yuanma", listOf(stroke(0, "yuanma", "yuyanma")), emptyList())
+            val alternative = paths.first { it.text == "yuyanma" }
+            assertEquals(4, alternative.offsets[5])
+            assertEquals(6, alternative.offsets[7])
+        } finally {
+            PinyinSyllables.valid = previous
+        }
+    }
+
     @Test fun repairsDoNotOverrideTrajectorySpan() {
         val paths = LibimePinyin.spellings("liqnbi", listOf(stroke(0, "liqn", "lian")), listOf(stroke(0, "liqn", "lin", -2.3)))
         assertFalse(paths.any { it.text == "linbi" })

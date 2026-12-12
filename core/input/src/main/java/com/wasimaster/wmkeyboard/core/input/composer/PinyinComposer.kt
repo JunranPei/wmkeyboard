@@ -1,5 +1,6 @@
 package com.wasimaster.wmkeyboard.core.input.composer
 
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinGlide.remaining
 import kotlin.math.ln
 
 /**
@@ -380,6 +381,15 @@ object PinyinComposer : Composer {
     override fun candidates(buffer: String, limit: Int): List<String> =
         ranked(buffer.lowercase(), expanded = limit > GLIDE_STRIP_LIMIT).take(limit).map { it.text }
 
+    /** Rank a stroke in progress without storing it in the composing session. */
+    fun previewGlideCandidates(buffer: String, stroke: PinyinGlide.Stroke): List<String> {
+        if (!enhancedDecoding) return candidates(buffer, GLIDE_STRIP_LIMIT)
+        val (lockedEnd, lockedSyllables) = activeLockFor(buffer)
+        val strokes = glideStrokes.filter { it.start >= lockedEnd && it.end <= stroke.start && it.matches(buffer) }
+        return rank(buffer, decodingContextWord(), strokes + stroke, emptyMap(),
+            GLIDE_STRIP_LIMIT, lockedEnd, lockedSyllables).take(GLIDE_STRIP_LIMIT).map { it.text }
+    }
+
     val fullPinyin: Boolean get() = doublePinyinTable() == null
     val enhancedDecoding: Boolean get() = fullPinyin && CjkConfig.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL
     private val libimeDecoding: Boolean get() = enhancedDecoding && CjkConfig.pinyinDecodingMode == PinyinDecodingMode.LIBIME
@@ -411,10 +421,21 @@ object PinyinComposer : Composer {
     /** The leading syllable beside each candidate in the expanded full Pinyin panel. */
     fun candidateInitialReadings(buffer: String, limit: Int): List<String?> {
         if (!fullPinyin) return emptyList()
+        val lower = buffer.lowercase()
+        val locked = activeLockFor(lower).second.joinToString("")
         val singleCharacters = HashMap<String, Set<String>>()
-        return ranked(buffer.lowercase(), expanded = limit > GLIDE_STRIP_LIMIT).take(limit).map { candidate ->
-            initialSyllableOf(candidate, singleCharacters)
+        return ranked(lower, expanded = limit > GLIDE_STRIP_LIMIT).take(limit).map { candidate ->
+            if (locked.isEmpty()) initialSyllableOf(candidate, singleCharacters)
+            else nextUnlockedSyllable(candidate, locked)
         }
+    }
+
+    private fun nextUnlockedSyllable(candidate: Cand, locked: String): String? {
+        if (candidate.special) return null
+        val reading = candidate.reading.replace("'", "")
+        if (!reading.startsWith(locked)) return null
+        val valid = PinyinSyllables.valid
+        return segmentFullPinyinDp(reading.substring(locked.length), valid).firstOrNull()?.takeIf { it in valid }
     }
 
     /** Leading syllables for the first UNLOCKED syllable of [buffer], ordered by probability descending. */
@@ -424,17 +445,23 @@ object PinyinComposer : Composer {
         if (STROKE_MARK in lower || (CjkConfig.pinyinShortcuts && PinyinShortcuts.isNumber(lower))) return emptyList()
         val (curLockedEnd, lockedSyllables) = activeLockFor(lower)
         if (curLockedEnd >= lower.length) return emptyList()
-        if (lockedSyllables.isEmpty()) {
-            // Use the quick strip limit so collapsed strip refreshes reuse the cached quick
-            // decode instead of triggering a full expanded decode + single-char supplementation.
-            return candidateInitialGroups(lower, GLIDE_STRIP_LIMIT)
-        }
         val tail = lower.substring(curLockedEnd).trimStart('\'')
         if (tail.isEmpty()) return emptyList()
         val offset = lower.length - tail.length
         val shiftedStrokes = if (enhancedDecoding) {
             glideStrokes.filter { it.start >= offset }.map { it.copy(start = it.start - offset) }.filter { it.matches(tail) }
         } else emptyList()
+        val valid = PinyinSyllables.valid
+        val leadStroke = shiftedStrokes.firstOrNull { it.start == 0 }
+        val leadSlot = leadStroke?.slots?.firstOrNull { it.start == 0 }
+        val strokeReadings = if (leadStroke == null) emptyList() else {
+            listOfNotNull(leadSlot?.typed) + leadSlot?.alternatives.orEmpty().map { it.spelling } +
+                leadStroke.alternatives.mapNotNull { segmentFullPinyinDp(it.spelling, valid).firstOrNull() }
+        }
+        if (lockedSyllables.isEmpty()) {
+            val groups = candidateInitialGroups(lower, GLIDE_STRIP_LIMIT)
+            return (groups + strokeReadings.filter { it in valid }).distinct()
+        }
         val shiftedTaps = tapEvidence?.takeIf { enhancedDecoding && it.buffer == lower }?.penalties
             ?.filterKeys { it >= offset }?.mapKeys { (k, _) -> k - offset }.orEmpty()
         val tailRanked = rank(tail, decodingContextWord(), shiftedStrokes, shiftedTaps, 48, 0, emptyList())
@@ -446,15 +473,8 @@ object PinyinComposer : Composer {
         var topSyllable: String? = null
         // First collect the next unlocked syllable from full-buffer candidates (e.g. 决定 -> ding
         // under locked jue'dong) so the left rail always agrees with the preview bar and top strip.
-        val valid = PinyinSyllables.valid
         fullRanked.forEachIndexed { index, candidate ->
-            if (candidate.special || candidate.source.isEmpty()) return@forEachIndexed
-            val cleanReading = candidate.reading.replace("'", "")
-            if (lockedJoined.isEmpty() || !cleanReading.startsWith(lockedJoined) || cleanReading.length <= lockedJoined.length) {
-                return@forEachIndexed
-            }
-            val rem = cleanReading.substring(lockedJoined.length)
-            val syl = segmentFullPinyinDp(rem, valid).firstOrNull()?.takeIf { it in valid } ?: return@forEachIndexed
+            val syl = nextUnlockedSyllable(candidate, lockedJoined) ?: return@forEachIndexed
             if (topSyllable == null) topSyllable = syl
             val existing = ranks[syl]
             if (existing == null) {
@@ -491,16 +511,11 @@ object PinyinComposer : Composer {
         if (literalNext != null && literalNext !in ranks) {
             ranks[literalNext] = GroupRank(literalNext.length, Double.NEGATIVE_INFINITY, baseIndex + tailRanked.size + 1)
         }
-        // Include confusion-network slot alternatives for the current leading syllable of an active
-        // glide stroke so manual selection never loses geometrically plausible syllables on long swipes.
-        val leadSlot = shiftedStrokes.firstOrNull { it.start == 0 }?.slots?.firstOrNull { it.start == 0 }
-        if (leadSlot != null) {
-            var slotIdx = baseIndex + tailRanked.size + 2
-            for (alt in leadSlot.alternatives) {
-                val syl = alt.spelling.lowercase()
-                if (syl in valid && syl !in ranks) {
-                    ranks[syl] = GroupRank(leadSlot.typed.length, alt.penalty, slotIdx++)
-                }
+        // Keep the remaining stroke's syllables selectable even when they
+        // didn't rank high enough to return a word.
+        strokeReadings.forEachIndexed { index, syllable ->
+            if (syllable in valid && syllable !in ranks) {
+                ranks[syllable] = GroupRank(0, Double.NEGATIVE_INFINITY, baseIndex + tailRanked.size + 2 + index)
             }
         }
         if (ranks.isEmpty()) return emptyList()
@@ -539,7 +554,7 @@ object PinyinComposer : Composer {
                 arcsFor(unit, to, PinyinGraph.Kind.valueOf(kind.name))
             }?.let { it.spellingRepairs + it.boundaryRepairs }.orEmpty()
         } else emptyList()
-        val (spanLen, remainder) = leadingSpanForSyllable(tail, target, shiftedStrokes, tailRepairs)
+        val (spanLen, remainder, spelling) = leadingSpanForSyllable(tail, target, shiftedStrokes, tailRepairs)
         lockHistory.addLast(LockSnapshot(lower, lockedCount, lockedPrefixEnd, glideStrokes))
         if (lockHistory.size > MAX_LATTICE_UNITS) lockHistory.removeFirst()
         val prefix = lower.substring(0, lockedPrefixEnd)
@@ -547,36 +562,9 @@ object PinyinComposer : Composer {
         val newLockedPrefix = if (rest.isEmpty()) prefix + target else "$prefix$target'"
         val newBuffer = newLockedPrefix + rest
         val consumedEnd = tailOffset + spanLen
-        val delta = newLockedPrefix.length - consumedEnd
-        val updatedStrokes = ArrayList<PinyinGlide.Stroke>()
-        for (stroke in glideStrokes) {
-            if (stroke.start >= consumedEnd) {
-                updatedStrokes.add(stroke.copy(start = stroke.start + delta))
-            } else if (stroke.start <= tailOffset && stroke.end > consumedEnd && rest.isNotEmpty()) {
-                // Preserve tail alternatives and remaining per-syllable confusion-network slots of a
-                // multi-syllable glide stroke whose leading syllable was just locked.
-                val tailAlts = stroke.alternatives.mapNotNull { alt ->
-                    val sp = alt.spelling.lowercase()
-                    if (sp.startsWith(target) && sp.length > target.length) {
-                        val rem = sp.substring(target.length)
-                        if (rem != rest && rem.isNotEmpty()) PinyinGlide.Alternative(rem, alt.penalty) else null
-                    } else null
-                }.distinctBy { it.spelling }
-                val consumedInStroke = consumedEnd - stroke.start
-                val remainingSlots = stroke.slots.mapNotNull { slot ->
-                    val shiftedStart = slot.start - consumedInStroke
-                    if (shiftedStart >= 0 && shiftedStart + slot.typed.length <= rest.length &&
-                        rest.startsWith(slot.typed, shiftedStart)
-                    ) {
-                        slot.copy(start = shiftedStart)
-                    } else null
-                }
-                if (tailAlts.isNotEmpty() || remainingSlots.isNotEmpty()) {
-                    updatedStrokes.add(PinyinGlide.Stroke(newLockedPrefix.length, rest, tailAlts, remainingSlots))
-                }
-            }
+        remapGlideStrokes(lower, consumedEnd, rest, newLockedPrefix.length) { originalOffset ->
+            spelling?.remainderOffset(originalOffset - tailOffset, rest.length)
         }
-        glideStrokes = updatedStrokes
         lockedCount += 1
         lockedPrefixEnd = newLockedPrefix.length
         cache.clear()
@@ -1530,33 +1518,39 @@ object PinyinComposer : Composer {
      * Traditional form of. The candidate menu acts on [source]: that is what
      * the decoder can recognise next time.
      */
+    private data class LeadingSpan(
+        val consumed: Int,
+        val remainder: String? = null,
+        val spelling: LibimePinyin.Spelling? = null,
+    )
+
     private fun leadingSpanForSyllable(
         buffer: String,
         syllable: String,
         strokes: List<PinyinGlide.Stroke>,
         repairs: List<PinyinGlide.Stroke>,
-    ): Pair<Int, String?> {
+    ): LeadingSpan {
         val leadSlot = strokes.firstOrNull { it.start == 0 }?.slots?.firstOrNull { it.start == 0 }
         if (leadSlot != null && leadSlot.typed != syllable &&
             leadSlot.alternatives.any { it.spelling == syllable } &&
             buffer.startsWith(leadSlot.typed)
         ) {
-            return leadSlot.end to null
+            return LeadingSpan(leadSlot.end)
         }
         if (buffer.startsWith(syllable)) {
             val end = if (buffer.getOrNull(syllable.length) == '\'') syllable.length + 1 else syllable.length
-            return end to null
+            return LeadingSpan(end)
         }
         val spelling = LibimePinyin.spellings(buffer, strokes, repairs)
             .filter { it.text.startsWith(syllable) && it.offsets.size > syllable.length }
             .maxByOrNull { it.penalty }
         if (spelling != null) {
             val consumed = spelling.offsets[syllable.length].coerceIn(1, buffer.length)
-            val rest = if (spelling.text != buffer) spelling.text.substring(syllable.length) else null
-            return consumed to rest
+            if (spelling.text != buffer) return LeadingSpan(consumed, spelling.text.substring(syllable.length), spelling)
+            return LeadingSpan(consumed)
         }
         val firstSegLen = segments(buffer).firstOrNull()?.inputLen ?: minOf(syllable.length, buffer.length)
-        return firstSegLen.coerceIn(1, buffer.length) to null
+        return LeadingSpan(firstSegLen.coerceIn(1, buffer.length))
     }
 
     private fun hanTier(source: String): Int {
@@ -1592,7 +1586,7 @@ object PinyinComposer : Composer {
         val singleCharacters = HashMap<String, Set<String>>()
         class GroupRank(var consumed: Int, var score: Double, val firstIndex: Int)
         val groupRanks = LinkedHashMap<String, GroupRank>()
-        val groupSingleSpan = HashMap<String, Pair<Int, String?>>()
+        val groupSingleSpan = HashMap<String, LeadingSpan>()
         val existingSingles = HashMap<String, HashSet<String>>()
         var topSyllable: String? = lockedSyllables.firstOrNull()
         base.forEachIndexed { index, cand ->
@@ -1607,7 +1601,7 @@ object PinyinComposer : Composer {
             }
             if (cand.text.codePointCount(0, cand.text.length) == 1) {
                 existingSingles.getOrPut(syllable) { HashSet() }.add(cand.text)
-                groupSingleSpan.putIfAbsent(syllable, cand.consumed to cand.remainder)
+                groupSingleSpan.putIfAbsent(syllable, LeadingSpan(cand.consumed, cand.remainder))
             }
         }
         val lockedFirst = lockedSyllables.firstOrNull()
@@ -1644,7 +1638,7 @@ object PinyinComposer : Composer {
                 for (c in LibimePinyin.decodeSingleSyllable(syllable, context, MAX_GROUP_SINGLE_CHARS)) {
                     for (form in HanVariant.traditionalForms(c.text)) {
                         if (form.codePointCount(0, form.length) == 1 && seen.add(form)) {
-                            candidates.add(Cand(form, span.first, syllable, c.text, remainder = span.second, score = c.score, initialReading = syllable, supplement = true))
+                            candidates.add(Cand(form, span.consumed, syllable, c.text, remainder = span.remainder, score = c.score, initialReading = syllable, supplement = true))
                         }
                     }
                 }
@@ -1656,7 +1650,7 @@ object PinyinComposer : Composer {
             for ((_, word) in dictSingles) {
                 for (form in HanVariant.traditionalForms(word)) {
                     if (form.codePointCount(0, form.length) == 1 && seen.add(form)) {
-                        candidates.add(Cand(form, span.first, syllable, word, remainder = span.second, score = Double.NEGATIVE_INFINITY, initialReading = syllable, supplement = true))
+                        candidates.add(Cand(form, span.consumed, syllable, word, remainder = span.remainder, score = Double.NEGATIVE_INFINITY, initialReading = syllable, supplement = true))
                     }
                 }
                 if (candidates.size >= MAX_GROUP_SINGLE_CHARS) break
@@ -1700,48 +1694,47 @@ object PinyinComposer : Composer {
         glideStrokes = glideStrokes.filter { it.matches(buffer) }
     }
 
-    fun consumeGlidePrefix(count: Int, delta: Int = 0) {
+    fun consumeGlidePrefix(buffer: String, count: Int, rest: String) {
         if (glideStrokes.isEmpty()) return
-        val valid = PinyinSyllables.valid
-        val updated = ArrayList<PinyinGlide.Stroke>()
-        for (stroke in glideStrokes) {
-            if (stroke.start >= count) {
-                updated.add(stroke.copy(start = (stroke.start - count + delta).coerceAtLeast(0)))
-            } else if (stroke.end > count) {
-                // Preserve tail alternatives of a multi-syllable glide stroke after committing
-                // a leading character/word (e.g. picking 决 from juedong/jueding keeps ding).
-                val cut = (count - stroke.start).coerceIn(1, stroke.typed.length)
-                val consumedHead = stroke.typed.substring(0, cut).lowercase()
-                val remTyped = stroke.typed.substring(cut)
-                if (remTyped.isNotEmpty()) {
-                    val consumedSyls = segmentFullPinyinDp(consumedHead, valid).size
-                    val tailAlts = stroke.alternatives.mapNotNull { alt ->
-                        val sp = alt.spelling.lowercase()
-                        val rem = when {
-                            sp.startsWith(consumedHead) && sp.length > consumedHead.length -> sp.substring(consumedHead.length)
-                            consumedSyls > 0 -> {
-                                val segs = segmentFullPinyinDp(sp, valid)
-                                if (segs.size > consumedSyls) segs.drop(consumedSyls).joinToString("") else null
-                            }
-                            else -> null
-                        }
-                        if (!rem.isNullOrEmpty() && rem != remTyped) PinyinGlide.Alternative(rem, alt.penalty) else null
-                    }.distinctBy { it.spelling }
-                    val remainingSlots = stroke.slots.mapNotNull { slot ->
-                        val shiftedStart = slot.start - cut
-                        if (shiftedStart >= 0 && shiftedStart + slot.typed.length <= remTyped.length &&
-                            remTyped.startsWith(slot.typed, shiftedStart)
-                        ) {
-                            slot.copy(start = shiftedStart)
-                        } else null
-                    }
-                    if (tailAlts.isNotEmpty() || remainingSlots.isNotEmpty()) {
-                        updated.add(PinyinGlide.Stroke(delta.coerceAtLeast(0), remTyped, tailAlts, remainingSlots))
-                    }
-                }
+        val spelling = if (rest.isNotEmpty() && rest != buffer.substring(count)) {
+            LibimePinyin.spellings(buffer, glideStrokes, emptyList()).firstOrNull {
+                val start = it.text.length - rest.length
+                start >= 0 && it.offsets[start] == count && it.text.endsWith(rest)
+            }
+        } else null
+        remapGlideStrokes(buffer, count, rest, 0) { originalOffset ->
+            spelling?.remainderOffset(originalOffset, rest.length)
+        }
+    }
+
+    private fun LibimePinyin.Spelling.remainderOffset(originalOffset: Int, remainderLength: Int): Int? {
+        val offset = offsets.indexOfLast { it == originalOffset }
+        return if (offset < 0) null else offset - (text.length - remainderLength)
+    }
+
+    /** Keep each following stroke attached to its own letters after a prefix is resolved. */
+    private fun remapGlideStrokes(
+        buffer: String,
+        consumed: Int,
+        rest: String,
+        newStart: Int,
+        mappedOffset: (Int) -> Int?,
+    ) {
+        val delta = rest.length - buffer.length
+        glideStrokes = glideStrokes.mapNotNull { stroke ->
+            if (stroke.end <= consumed || !stroke.matches(buffer)) return@mapNotNull null
+            val cut = (consumed - stroke.start).coerceAtLeast(0)
+            val mappedStart = mappedOffset(stroke.start)
+            val from = if (cut > 0) 0 else (mappedStart ?: (stroke.start + delta)).coerceAtLeast(0)
+            val to = (mappedOffset(stroke.end) ?: (stroke.end + delta)).coerceAtMost(rest.length)
+            if (from >= to) return@mapNotNull null
+            val typed = rest.substring(from, to)
+            when {
+                cut == 0 && typed == stroke.typed -> stroke.copy(start = newStart + from)
+                cut == 0 && mappedStart == null -> null
+                else -> stroke.remaining(cut, newStart + from, typed, PinyinSyllables.valid)
             }
         }
-        glideStrokes = updated
     }
 
     fun clearGlideStrokes() {

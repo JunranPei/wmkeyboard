@@ -21114,7 +21114,7 @@ open class WMKeyboardService : InputMethodService() {
         suggestionJob?.cancel()
         gestureJob?.cancel()
         val composer = _uiState.value.composer
-        val keepPinyin = composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding
+        val keepPinyin = composer === PinyinComposer && PinyinComposer.fullPinyin
         clearGlidePreview(keepPinyinPreview = keepPinyin)
         gestureJob = serviceScope.launch {
             val reading = onGlideLane { glideDecode(points, keys, keyWidthPx, phrase = composer === PinyinComposer && PinyinComposer.enhancedDecoding) }
@@ -21125,12 +21125,12 @@ open class WMKeyboardService : InputMethodService() {
                 word?.lowercase()?.filter { it in 'a'..'z' }
             }
             if (spelled.isNullOrEmpty() || _uiState.value.composer !== composer) {
-                if (keepPinyin) _uiState.update { it.copy(livePinyinGlidePreview = "") }
+                if (keepPinyin) clearGlidePreview()
                 return@launch
             }
             val ic = currentInputConnection
             if (ic == null) {
-                if (keepPinyin) _uiState.update { it.copy(livePinyinGlidePreview = "") }
+                if (keepPinyin) clearGlidePreview()
                 return@launch
             }
             val start = composing.length
@@ -25403,6 +25403,7 @@ open class WMKeyboardService : InputMethodService() {
                 composingLockedPrefix = lockedPart,
                 composingUnlockedSuffix = unlockedPart,
                 livePinyinGlidePreview = "",
+                livePinyinGlideCandidates = emptyList(),
                 lockedSyllableCount = lockedCount,
             )
         }
@@ -28715,9 +28716,8 @@ open class WMKeyboardService : InputMethodService() {
         composingTouch.clear()
         repeat(rest.length - touches.size) { composingTouch.add(null) }
         composingTouch.addAll(touches)
-        // Conversion can replace the rest of a stroke by another reading.
-        // Re-anchoring later strokes is sufficient; their paths are intact.
-        PinyinComposer.consumeGlidePrefix(consumed, rest.length - literalRest.length)
+        // A conversion can replace one or more stroke spellings in the remaining text.
+        PinyinComposer.consumeGlidePrefix(buffer, consumed, rest)
         PinyinComposer.consumeLockedPrefix(consumed, rest)
         composing.replace(0, composing.length, rest)
         composingKeys.clear()
@@ -40235,9 +40235,8 @@ open class WMKeyboardService : InputMethodService() {
             previewChain.add(points)
             return
         }
-        // A Pinyin or kana swipe previews nothing except full-Pinyin enhanced mode,
-        // which updates the floating Pinyin preview capsule live as the finger moves.
-        val livePinyinPreview = state.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding
+        // Full Pinyin converts the reading as the finger moves. Other conversion boards wait for lift.
+        val livePinyinPreview = state.composer === PinyinComposer && PinyinComposer.fullPinyin
         if (!livePinyinPreview && (state.composer === PinyinComposer || state.composer === CompactPinyinComposer ||
             state.composer.glidesKanaReadings)
         ) {
@@ -40298,11 +40297,13 @@ open class WMKeyboardService : InputMethodService() {
             // stroke they came from. Only this coroutine touches them.
             val finished = ArrayList<GlideReading>()
             var finishedGeneration = -1
+            var lastPinyinPreview: Pair<String, PinyinGlide.Stroke>? = null
             for (request in gesturePreviews) {
                 if (request.generation != gestureGeneration.get()) continue
                 if (finishedGeneration != request.generation) {
                     finished.clear()
                     finishedGeneration = request.generation
+                    lastPinyinPreview = null
                 }
                 // Paced at the end of the loop: see GLIDE_PREVIEW_PACE_FROM_MS.
                 val readFrom = SystemClock.uptimeMillis()
@@ -40348,21 +40349,25 @@ open class WMKeyboardService : InputMethodService() {
                 // the word committed while this was running.
                 if (request.generation != gestureGeneration.get()) continue
                 val currentState = _uiState.value
-                if (currentState.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding) {
-                    val liveSpelling = reading.words.first()
-                    if (currentState.livePinyinGlidePreview != liveSpelling || currentState.suggestions.isEmpty()) {
-                        val previewBuffer = composing.toString() + liveSpelling
-                        val liveCands = onTypingLane {
-                            PinyinComposer.candidates(previewBuffer, PinyinComposer.quickCandidateLimit)
-                        }
-                        if (request.generation != gestureGeneration.get()) continue
-                        _uiState.update {
-                            it.copy(
-                                livePinyinGlidePreview = liveSpelling,
-                                suggestions = liveCands,
-                                inlineEmoji = false,
-                            )
-                        }
+                if (currentState.composer === PinyinComposer && PinyinComposer.fullPinyin) {
+                    val liveSpelling = reading.words.first().lowercase().filter { it in 'a'..'z' }
+                    if (liveSpelling.isEmpty()) continue
+                    val base = composing.toString()
+                    val caret = readingCaret.takeIf { it in 0 until base.length } ?: base.length
+                    val stroke = PinyinGlide.Stroke(
+                        caret, liveSpelling, PinyinGlide.alternatives(reading.words, reading.scores, liveSpelling),
+                    )
+                    val previewBuffer = base.substring(0, caret) + liveSpelling + base.substring(caret)
+                    val preview = previewBuffer to stroke
+                    if (preview == lastPinyinPreview && currentState.livePinyinGlideCandidates.isNotEmpty()) continue
+                    val liveCands = onTypingLane { PinyinComposer.previewGlideCandidates(previewBuffer, stroke) }
+                    if (request.generation != gestureGeneration.get() || composing.toString() != base ||
+                        _uiState.value.composer !== PinyinComposer || !PinyinComposer.fullPinyin ||
+                        (readingCaret.takeIf { it in 0 until base.length } ?: base.length) != caret
+                    ) continue
+                    lastPinyinPreview = preview
+                    _uiState.update {
+                        it.copy(livePinyinGlidePreview = liveSpelling, livePinyinGlideCandidates = liveCands)
                     }
                     continue
                 }
@@ -40571,6 +40576,7 @@ open class WMKeyboardService : InputMethodService() {
             state.copy(
                 glideStroke = GlideStrokeUi(),
                 livePinyinGlidePreview = if (keepPinyinPreview) state.livePinyinGlidePreview else "",
+                livePinyinGlideCandidates = if (keepPinyinPreview) state.livePinyinGlideCandidates else emptyList(),
                 // Only the promise this stroke made. A flick short enough to
                 // publish no preview at all leaves whatever the composing word
                 // had claimed, which is still true of the field behind it.

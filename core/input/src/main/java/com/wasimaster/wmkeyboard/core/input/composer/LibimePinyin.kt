@@ -1,5 +1,6 @@
 package com.wasimaster.wmkeyboard.core.input.composer
 
+import com.wasimaster.wmkeyboard.core.input.composer.PinyinGlide.syllableAlignment
 import java.io.File
 import kotlin.math.ln
 
@@ -110,9 +111,17 @@ object LibimePinyin {
 
     private fun replace(path: Spelling, stroke: PinyinGlide.Stroke, alternate: PinyinGlide.Alternative): Spelling {
         val text = path.text.replaceRange(stroke.start, stroke.end, alternate.spelling)
+        val alignedEnds = stroke.syllableAlignment(alternate.spelling, PinyinSyllables.valid)
+            .associate { (original, replacement) -> replacement to path.offsets[stroke.start + original] }
         val offsets = path.offsets.take(stroke.start + 1) +
-            List(alternate.spelling.length) { path.offsets[stroke.end] } + path.offsets.drop(stroke.end + 1)
-        return Spelling(text, offsets.toIntArray(), path.penalty + alternate.penalty)
+            List(alternate.spelling.length) { alignedEnds[it + 1] ?: -1 } + path.offsets.drop(stroke.end + 1)
+        // Inside a syllable, use its end as the first safe offset to resume at.
+        var next = path.offsets[stroke.end]
+        val positions = offsets.toIntArray()
+        for (i in stroke.start + alternate.spelling.length downTo stroke.start + 1) {
+            if (positions[i] >= 0) next = positions[i] else positions[i] = next
+        }
+        return Spelling(text, positions, path.penalty + alternate.penalty)
     }
 
     private const val MAX_FULL_SENTENCES = 5

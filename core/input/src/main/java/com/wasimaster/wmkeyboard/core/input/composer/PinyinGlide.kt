@@ -39,6 +39,72 @@ object PinyinGlide {
         fun matches(buffer: String): Boolean = buffer.startsWith(typed, start)
     }
 
+    /** Character boundaries for the syllables on the original and alternate paths. */
+    internal fun Stroke.syllableAlignment(spelling: String, valid: Set<String>): List<Pair<Int, Int>> {
+        val original = if (slots.isNotEmpty() && slots.joinToString("") { it.typed } == typed) {
+            slots.map { it.end }
+        } else {
+            syllableEnds(typed, valid)
+        }
+        val alternate = syllableEnds(spelling, valid)
+        if (original.isEmpty() || alternate.isEmpty()) return emptyList()
+        if (original.size == alternate.size) return original.zip(alternate)
+        // One path may split a syllable in two. Keep the boundaries of the
+        // unchanged prefix and suffix on either side of that split.
+        val prefix = typed.commonPrefixWith(spelling).length
+        val suffix = typed.commonSuffixWith(spelling).length
+        return original.mapNotNull { end ->
+            val alignedEnd = when {
+                end == typed.length -> spelling.length
+                end <= prefix && end in alternate -> end
+                typed.length - end <= suffix -> spelling.length - (typed.length - end)
+                else -> return@mapNotNull null
+            }
+            (end to alignedEnd).takeIf { alignedEnd in alternate }
+        }
+    }
+
+    private fun syllableEnds(spelling: String, valid: Set<String>): List<Int> {
+        var end = 0
+        val ends = PinyinSyllables.segment(spelling, valid).map {
+            end += it.inputLen
+            end
+        }
+        return if (end == spelling.length) ends else emptyList()
+    }
+
+    /** Re-anchor the unresolved syllables when a pick rewrites part of this stroke. */
+    internal fun Stroke.remaining(cut: Int, start: Int, rest: String, valid: Set<String>): Stroke? {
+        val rawTail = typed.substring(cut)
+        if (rawTail.isEmpty() || rest.isEmpty()) return null
+        val alignment = syllableAlignment(typed.take(cut) + rest, valid)
+        val alignedTail = alignment.filter { it.first > cut }
+        val restStartsAt = if (cut == 0) 0 else alignment.firstOrNull { it.first == cut }?.second
+        val spans = when {
+            rawTail == rest -> slots.filter { it.start >= cut }.map { it.copy(start = it.start - cut) }
+            restStartsAt == cut && alignedTail.isNotEmpty() -> {
+                val ends = mapOf(cut to 0) + alignedTail.associate { it.first to (it.second - cut) }
+                slots.mapNotNull { slot ->
+                    val from = ends[slot.start] ?: return@mapNotNull null
+                    val to = ends[slot.end] ?: return@mapNotNull null
+                    val newTyped = rest.substring(from, to).takeIf { it in valid } ?: return@mapNotNull null
+                    val alternatives = slot.alternatives + Alternative(slot.typed, -0.5)
+                    Slot(from, newTyped, alternatives.filter { it.spelling != newTyped }.distinctBy { it.spelling })
+                }
+            }
+            else -> emptyList()
+        }
+        val tails = (listOf(Alternative(typed, -0.5)) + alternatives).mapNotNull { alt ->
+            val end = when {
+                alt.spelling.startsWith(typed.take(cut)) -> cut
+                else -> syllableAlignment(alt.spelling, valid).firstOrNull { it.first == cut }?.second
+            } ?: return@mapNotNull null
+            val tail = alt.spelling.substring(end)
+            if (tail.isEmpty() || tail == rest) null else Alternative(tail, alt.penalty)
+        }.distinctBy { it.spelling }
+        return if (tails.isEmpty() && spans.isEmpty()) null else Stroke(start, rest, tails, spans)
+    }
+
     /** Keep a bounded set of readings, using score differences within the same stroke. */
     fun alternatives(words: List<String>, scores: List<Double>, typed: String): List<Alternative> {
         val top = scores.firstOrNull()

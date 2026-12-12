@@ -239,6 +239,104 @@ class PinyinSyllableGlideDecoderTest {
     }
 
     @Test
+    fun emptyBufferGetsCandidatesFromTheStrokeBeforeItIsCommitted() {
+        val previousMode = CjkConfig.pinyinDecodingMode
+        val previousDictionary = CjkDictionaries.pinyin
+        val previousSession = PinyinComposer.snapshotSession()
+        try {
+            CjkConfig.pinyinDecodingMode = PinyinDecodingMode.ENHANCED
+            CjkDictionaries.pinyin = ConversionDictionary.parse(sequenceOf("nihao\t你好\t100"))
+            val stroke = PinyinGlide.Stroke(0, "niho", listOf(PinyinGlide.Alternative("nihao", -0.5)))
+            val words = PinyinComposer.previewGlideCandidates("niho", stroke)
+            assertTrue(words.toString(), "你好" in words)
+            assertEquals(previousSession, PinyinComposer.snapshotSession())
+        } finally {
+            CjkDictionaries.pinyin = previousDictionary
+            CjkConfig.pinyinDecodingMode = previousMode
+        }
+    }
+
+    @Test
+    fun choosingPrefixKeepsYuanAvailableWhenTheTailIsRespelt() {
+        val previousMode = CjkConfig.pinyinDecodingMode
+        CjkConfig.pinyinDecodingMode = PinyinDecodingMode.ENHANCED
+        PinyinComposer.clearLockedSyllables()
+        PinyinComposer.clearGlideStrokes()
+        try {
+            val slots = listOf(
+                PinyinGlide.Slot(0, "bai", listOf(PinyinGlide.Alternative("bao", -0.6))),
+                PinyinGlide.Slot(3, "he", emptyList()),
+                PinyinGlide.Slot(5, "yuan", listOf(PinyinGlide.Alternative("yan", -0.5))),
+            )
+            PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(0, "baiheyuan", emptyList(), slots))
+            assertTrue("bao" in PinyinComposer.readings("baiheyuan"))
+            assertEquals("bao'heyuan", PinyinComposer.pickReading("baiheyuan", "bao"))
+            assertTrue("he" in PinyinComposer.readings("bao'heyuan"))
+            assertEquals("baiheyuan", PinyinComposer.unlockLastSyllable())
+
+            PinyinComposer.consumeGlidePrefix("baiheyuan", 5, "yuyan")
+            assertTrue("yuan" in PinyinComposer.readings("yuyan"))
+            assertEquals("yuan", PinyinComposer.pickReading("yuyan", "yuan"))
+        } finally {
+            PinyinComposer.clearGlideStrokes()
+            PinyinComposer.clearLockedSyllables()
+            CjkConfig.pinyinDecodingMode = previousMode
+        }
+    }
+
+    @Test
+    fun lockingAnAlternateSyllableKeepsLaterStrokesAtTheirOwnBoundaries() {
+        val previousMode = CjkConfig.pinyinDecodingMode
+        val previousSession = PinyinComposer.snapshotSession()
+        CjkConfig.pinyinDecodingMode = PinyinDecodingMode.ENHANCED
+        PinyinComposer.clearLockedSyllables()
+        PinyinComposer.clearGlideStrokes()
+        try {
+            val first = PinyinGlide.Stroke(0, "baiheyuan", listOf(PinyinGlide.Alternative("daheyan", -1.0)))
+            val second = PinyinGlide.Stroke(9, "ma", listOf(PinyinGlide.Alternative("na", -1.0)))
+            PinyinComposer.appendGlideStroke(first)
+            PinyinComposer.appendGlideStroke(second)
+
+            val buffer = "baiheyuanma"
+            val locked = PinyinComposer.pickReading(buffer, "da")
+            assertEquals("da'heyanma", locked)
+            val remaining = PinyinComposer.snapshotSession().strokes
+            assertEquals(listOf("heyan", "ma"), remaining.map { it.typed })
+            assertEquals(listOf(3, 8), remaining.map { it.start })
+            assertEquals(second.alternatives, remaining.last().alternatives)
+            assertEquals(buffer, PinyinComposer.unlockLastSyllable())
+            assertEquals(listOf(first, second), PinyinComposer.snapshotSession().strokes)
+        } finally {
+            PinyinComposer.restoreSession(previousSession)
+            CjkConfig.pinyinDecodingMode = previousMode
+        }
+    }
+
+    @Test
+    fun choosingHanziKeepsEvidenceWhenBothStrokesChangeLength() {
+        val previousMode = CjkConfig.pinyinDecodingMode
+        val previousSession = PinyinComposer.snapshotSession()
+        CjkConfig.pinyinDecodingMode = PinyinDecodingMode.ENHANCED
+        PinyinComposer.clearLockedSyllables()
+        PinyinComposer.clearGlideStrokes()
+        try {
+            PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(0, "baiheyuan", listOf(PinyinGlide.Alternative("baiheyan", -1.0))))
+            PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(9, "ma", listOf(PinyinGlide.Alternative("mang", -1.0))))
+
+            PinyinComposer.consumeGlidePrefix("baiheyuanma", 5, "yanmang")
+
+            val remaining = PinyinComposer.snapshotSession().strokes
+            assertEquals(listOf("yan", "mang"), remaining.map { it.typed })
+            assertEquals(listOf(0, 3), remaining.map { it.start })
+            assertEquals(listOf("yuan", "ma"), remaining.map { it.alternatives.single().spelling })
+            assertTrue("yuan" in PinyinComposer.readings("yanmang"))
+        } finally {
+            PinyinComposer.restoreSession(previousSession)
+            CjkConfig.pinyinDecodingMode = previousMode
+        }
+    }
+
+    @Test
     fun staleBackgroundBufferDoesNotWipeActiveLock() {
         val prevDouble = CjkConfig.doublePinyin
         CjkConfig.doublePinyin = DoublePinyinScheme.OFF

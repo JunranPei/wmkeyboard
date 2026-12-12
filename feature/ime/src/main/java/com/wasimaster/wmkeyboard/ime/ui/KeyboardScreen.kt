@@ -2139,7 +2139,7 @@ internal val LocalLiveUiState = staticCompositionLocalOf<State<KeyboardUiState>?
  */
 internal fun KeyboardUiState.withoutTypingFields(): KeyboardUiState =
     if (suggestions.isEmpty() && emojiSuggestions.isEmpty() && composingPreview.isEmpty() &&
-        livePinyinGlidePreview.isEmpty() &&
+        livePinyinGlidePreview.isEmpty() && livePinyinGlideCandidates.isEmpty() &&
         nextLetterBias.isEmpty() && autocorrectWord == null && newWords.isEmpty() &&
         stripTyped == null && sentenceOpeners.isEmpty() && punctuationSuggestions.isEmpty() &&
         phoneticCandidates.isEmpty() && octopus.isEmpty() && octopusGlide.isEmpty() &&
@@ -2152,6 +2152,7 @@ internal fun KeyboardUiState.withoutTypingFields(): KeyboardUiState =
             emojiSuggestions = emptyList(),
             composingPreview = "",
             livePinyinGlidePreview = "",
+            livePinyinGlideCandidates = emptyList(),
             nextLetterBias = emptyMap(),
             autocorrectWord = null,
             newWords = emptySet(),
@@ -2173,6 +2174,7 @@ private fun KeyboardUiState.withTypingFrom(live: KeyboardUiState): KeyboardUiSta
         emojiSuggestions = live.emojiSuggestions,
         composingPreview = live.composingPreview,
         livePinyinGlidePreview = live.livePinyinGlidePreview,
+        livePinyinGlideCandidates = live.livePinyinGlideCandidates,
         nextLetterBias = live.nextLetterBias,
         autocorrectWord = live.autocorrectWord,
         newWords = live.newWords,
@@ -2200,6 +2202,7 @@ internal fun withLiveTyping(state: KeyboardUiState): KeyboardUiState {
     val now = live.value
     return remember(
         state, now.suggestions, now.emojiSuggestions, now.composingPreview, now.livePinyinGlidePreview,
+        now.livePinyinGlideCandidates,
         now.nextLetterBias, now.autocorrectWord, now.newWords,
         now.stripTyped, now.sentenceOpeners, now.punctuationSuggestions, now.phoneticCandidates,
         now.octopus, now.octopusGlide, now.stickerOffer, now.stripOffers.parts,
@@ -2208,6 +2211,7 @@ internal fun withLiveTyping(state: KeyboardUiState): KeyboardUiState {
             state.emojiSuggestions === now.emojiSuggestions &&
             state.composingPreview == now.composingPreview &&
             state.livePinyinGlidePreview == now.livePinyinGlidePreview &&
+            state.livePinyinGlideCandidates === now.livePinyinGlideCandidates &&
             state.nextLetterBias === now.nextLetterBias &&
             state.autocorrectWord == now.autocorrectWord &&
             state.newWords === now.newWords &&
@@ -4614,6 +4618,7 @@ private fun TopBar(
     // remembered ones are offered at the start of the field on purpose (#475).
     val atSentenceStart = state.caretAtFieldStart ||
         (state.suggestions.isNotEmpty() && state.suggestions == state.sentenceOpeners)
+    val liveGlideInstant = state.livePinyinGlideCandidates.isNotEmpty()
     // A glide in flight is not at rest (#1444): its words on the strip are the
     // stroke's, though nothing has reached the field to move the caret yet,
     // and read as openers they left the first word's preview with no strip.
@@ -4623,6 +4628,7 @@ private fun TopBar(
         state.livePinyinGlidePreview.isEmpty() &&
         (state.suggestions.isNotEmpty() || state.emojiSuggestions.isNotEmpty())
     val hasSuggestions =
+        liveGlideInstant ||
         (!openersAtRest && (state.suggestions.isNotEmpty() || state.emojiSuggestions.isNotEmpty())) ||
         state.smart != null || recentClipChip || recentClipsBar ||
         // The backspace undo chip: a field just emptied is exactly where it
@@ -4791,7 +4797,6 @@ private fun TopBar(
     var showToolbar by remember { mutableStateOf(wantToolbar) }
     val barExit = remember { Animatable(1f) }
     val suggestionsShowing = state.suggestions.isNotEmpty() || state.emojiSuggestions.isNotEmpty()
-    val liveGlideInstant = state.livePinyinGlidePreview.isNotEmpty() && suggestionsShowing
     val effectiveShowToolbar = showToolbar && !liveGlideInstant
     LaunchedEffect(wantToolbar, state.settings.reduceMotion, liveGlideInstant) {
         if (wantToolbar == showToolbar) {
@@ -4828,7 +4833,7 @@ private fun TopBar(
     // toolbar, so when the strip retakes the row (a toolbox close, the chevron
     // toggled back) they never "arrive" — a presence-keyed fade wouldn't fire
     // and they'd snap on at full strength over the still-sliding emoji.
-    val stripContentVisible = !effectiveShowToolbar && suggestionsShowing
+    val stripContentVisible = !effectiveShowToolbar && (suggestionsShowing || liveGlideInstant)
     // Held in a plain object and advanced *here*, in the composition that sees
     // the new candidates, rather than in four snapshot states written from an
     // effect afterwards. That is the same hazard the emoji row above documents
@@ -5382,6 +5387,18 @@ private fun TopBar(
                     onPanelChange(PanelMode.TOOLBOX)
                 }
                 StripChipsAndWords(state.settings.suggestionStrip.chipsAtEnd) {
+                    if (liveGlideInstant) {
+                        CandidateStrip(
+                            candidates = state.livePinyinGlideCandidates,
+                            enabled = false,
+                            alpha = { 1f },
+                            textScale = state.settings.suggestionStrip.textScaleFor(state.language.id),
+                            room = stripRoom(state),
+                            onCandidate = onCandidate,
+                            onExpand = onCandidatesExpand,
+                        )
+                        return@StripChipsAndWords
+                    }
                     if (StripOfferChips(
                             state, suggestionsShowing, onStripOfferAction, onDismissInlineSuggestions,
                             onOtpAccept, onOtpDismiss, stickerOffer,
@@ -23008,6 +23025,7 @@ private fun KeyRows(
     // settings and the haptic switch can change under a finger too.
     val glideStroke = rememberUpdatedState(state.glideStroke)
     val glideSettings = rememberUpdatedState(state.settings.gesture)
+    val fullPinyinGlide = rememberUpdatedState(state.composer === PinyinComposer && PinyinComposer.fullPinyin)
     val hapticOn = rememberUpdatedState(state.settings.haptics.enabled)
     val kbTheme = LocalKbTheme.current
     val trailColor = kbTheme.gestureTrail
@@ -24061,6 +24079,7 @@ private fun KeyRows(
                     // decodes a second at 60 Hz and forty at 240 Hz, so the
                     // same swipe cost four times as much on a better screen.
                     var lastPreviewMs = 0L
+                    var previewPending = false
                     // The picker's clock: where the finger stopped and when.
                     // Measured against where it stopped rather than the last
                     // sample, so a slow drift never accumulates into a "hold".
@@ -24255,6 +24274,18 @@ private fun KeyRows(
                             }
                         }
                     }
+                    fun publishPreview(now: Long) {
+                        previewPending = false
+                        val keys = keyList ?: return
+                        lastPreviewMs = now
+                        previewedSeg = true
+                        owedCancel[0] = keys
+                        val (points, case) = glideSegment(
+                            crossings.withHeld(seg), shiftCuts, shiftCenter, keyWidth.value,
+                            letterGlide.value, endedOnShift = wasOverShift, picks = picks,
+                        )
+                        onGesturePreview(points, keys, keyWidth.value, wordCaseOr(case, letterGlide.value, shiftCrossings))
+                    }
                     while (true) {
                         val dwellMs = glideSettings.value.pickerDwellMs.toLong()
                         val closeCall = previewedSeg && glideStroke.value.glideCloseCall &&
@@ -24273,7 +24304,7 @@ private fun KeyRows(
                             pad.offersAt(dwell.stillSince, glideSettings.value.pauseLetterSource) {
                                 liveRects.value.keyAt(Offset(dwell.stillX, dwell.stillY) + boxOrigin)
                             }
-                        val timeout = when {
+                        val gestureTimeout = when {
                             // Only before anything is drawn (#1519).
                             first.waiting -> first.dueAt - SystemClock.uptimeMillis()
                             // The stop the next word starts at is timed too (#1639).
@@ -24282,6 +24313,13 @@ private fun KeyRows(
                             onClock -> dwell.timeout(SystemClock.uptimeMillis(), closeCall, holdToAsk, dwellMs)
                             else -> null
                         }
+                        // Publish the last throttled pinyin frame even if the finger stops moving.
+                        val previewTimeout = if (onClock && previewPending) {
+                            lastPreviewMs + PREVIEW_INTERVAL_MS - SystemClock.uptimeMillis()
+                        } else null
+                        val timeout = if (previewTimeout != null && gestureTimeout != null) {
+                            minOf(previewTimeout, gestureTimeout)
+                        } else previewTimeout ?: gestureTimeout
                         val event = if (timeout == null) {
                             awaitPointerEvent(PointerEventPass.Initial)
                         } else {
@@ -24309,6 +24347,10 @@ private fun KeyRows(
                         }
                         if (event == null) {
                             val now = SystemClock.uptimeMillis()
+                            if (onClock && previewPending && now - lastPreviewMs >= PREVIEW_INTERVAL_MS) {
+                                publishPreview(now)
+                                continue
+                            }
                             if (carry.waiting) {
                                 if (carry.rested(now, GlideCarry.pauseMs(dwellMs))) restHere(now)
                                 continue
@@ -24331,10 +24373,9 @@ private fun KeyRows(
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         // A multi-finger swipe took the touch (#647): the
                         // stroke is dropped where it is, and a preview it sent
-                        // is retired the way a cancelled stroke's is. So is one
-                        // a hold began (#1519) when the touch is lost, which
-                        // arrives as a lift already consumed.
-                        if (fingerGate.claimed || first.went && !change.pressed && change.isConsumed) {
+                        // is retired the way a cancelled stroke's is. Android also
+                        // reports a cancelled pointer as an already consumed lift.
+                        if (fingerGate.claimed || !change.pressed && change.isConsumed && (isGesture || first.went)) {
                             picker.close()
                             pad.close()
                             trail.clear()
@@ -24635,20 +24676,11 @@ private fun KeyRows(
                             }
                             // Live preview of the word being drawn now, at a
                             // fixed wall-clock cadence.
-                            val sincePreview = change.uptimeMillis - lastPreviewMs
-                            if (sincePreview >= PREVIEW_INTERVAL_MS && seg.size >= PREVIEW_MIN_POINTS) {
-                                lastPreviewMs = change.uptimeMillis
-                                keyList?.let { keys ->
-                                    previewedSeg = true
-                                    owedCancel[0] = keys
-                                    val (points, case) = glideSegment(
-                                        crossings.withHeld(seg), shiftCuts, shiftCenter, keyWidth.value,
-                                        letterGlide.value, endedOnShift = wasOverShift, picks = picks,
-                                    )
-                                    onGesturePreview(
-                                        points, keys, keyWidth.value,
-                                        wordCaseOr(case, letterGlide.value, shiftCrossings),
-                                    )
+                            if (seg.size >= PREVIEW_MIN_POINTS) {
+                                if (change.uptimeMillis - lastPreviewMs >= PREVIEW_INTERVAL_MS) {
+                                    publishPreview(change.uptimeMillis)
+                                } else if (fullPinyinGlide.value) {
+                                    previewPending = true
                                 }
                             }
                         }

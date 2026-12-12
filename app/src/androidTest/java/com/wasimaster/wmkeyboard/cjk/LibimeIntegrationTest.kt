@@ -47,6 +47,26 @@ class LibimeIntegrationTest {
         }
     }
 
+    @Test fun longSentencePrefersAWordOverSeparateHomophones() {
+        for (input in listOf("tongyigerenwu", "tong'yi'ge'ren'wu")) {
+            assertLongSentenceRanking(input)
+        }
+        PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(0, "tongyige", emptyList()))
+        PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(8, "renwu", listOf(PinyinGlide.Alternative("renu", -1.0))))
+        assertLongSentenceRanking("tongyigerenwu")
+    }
+
+    private fun assertLongSentenceRanking(input: String) {
+        for (limit in listOf(PinyinComposer.quickCandidateLimit, PinyinComposer.expandedCandidateLimit)) {
+            val candidates = PinyinComposer.candidates(input, limit)
+            // The bundled model can tie 人物 and 任务.
+            val preferred = candidates.indexOfFirst { it == "同一个人物" || it == "同一个任务" }
+            val split = candidates.indexOfFirst { it == "同一个人无" || it == "同一个人五" }
+            assertEquals("$input -> $candidates", 0, preferred)
+            assertTrue("$input -> $candidates", split == -1 || preferred < split)
+        }
+    }
+
     @Test fun glideAlternativeParticipatesInSentenceScoring() {
         PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(0,"liqn",listOf(PinyinGlide.Alternative("lian",-0.5))))
         assertEquals("脸比较大", PinyinComposer.candidates("liqnbijiaoda",20).first())

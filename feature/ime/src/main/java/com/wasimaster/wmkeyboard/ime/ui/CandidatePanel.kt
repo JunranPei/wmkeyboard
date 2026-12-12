@@ -94,9 +94,10 @@ internal fun PinyinComposingPreviewBar(
         if (liveGlideWord.isNotEmpty()) PinyinComposer.formatLiveGlidePreview(liveGlideWord) else ""
     }
     if (fallback.isEmpty() && liveGlide.isEmpty()) return
-    val staged = state.composingStagedHanzi
-    val locked = state.composingLockedPrefix.replace('\'', ' ').trim()
-    val baseUnlocked = state.composingUnlockedSuffix.replace('\'', ' ').trim()
+    // The editor can clear its composition before the conversion fields refresh.
+    val staged = state.composingStagedHanzi.takeIf { fallback.isNotEmpty() }.orEmpty()
+    val locked = state.composingLockedPrefix.takeIf { fallback.isNotEmpty() }.orEmpty().replace('\'', ' ').trim()
+    val baseUnlocked = state.composingUnlockedSuffix.takeIf { fallback.isNotEmpty() }.orEmpty().replace('\'', ' ').trim()
     val unlocked = when {
         liveGlide.isEmpty() -> baseUnlocked
         baseUnlocked.isEmpty() -> liveGlide
@@ -188,14 +189,11 @@ internal class CandidatePanelState {
         if (!state.settings.cjk.pinyinGroupedCandidates || state.composer !== PinyinComposer || !PinyinComposer.fullPinyin) {
             return emptyList()
         }
-        if (state.conversionReadings.isNotEmpty()) return state.conversionReadings
-        if (state.lockedSyllableCount > 0) return emptyList()
-        if (state.expandedCandidateReadings.size != state.expandedCandidates.size) return emptyList()
-        val present = state.expandedCandidateReadings.filterNotNull().distinct()
-        if (present.isEmpty()) return emptyList()
+        if (state.expandedCandidateReadings.size != state.expandedCandidates.size) return state.conversionReadings
+        val present = state.expandedCandidateReadings.filterNotNull()
         val presentSet = present.toHashSet()
         val ordered = state.expandedCandidateGroups.filter { it in presentSet }
-        return if (ordered.size == present.size) ordered else (ordered + present).distinct()
+        return (state.conversionReadings + ordered + present).distinct()
     }
 
     /**
