@@ -18,6 +18,9 @@ fetch() {
     test "$(git -C "$WORK/$name" rev-parse HEAD)" = "$commit"
 }
 fetch libime https://github.com/fcitx/libime.git 53df6a248793f9a00c1769e658630de313f3e419
+if ! git -C "$WORK/libime" apply --reverse --check "$HERE/segmentgraph-check.patch" 2>/dev/null; then
+    git -C "$WORK/libime" apply "$HERE/segmentgraph-check.patch"
+fi
 git -C "$WORK/libime" submodule update --init --depth 1
 test "$(git -C "$WORK/libime/src/libime/core/kenlm" rev-parse HEAD)" = 4cb443e60b7bf2c0ddf3c745378f76cb59e254e5
 fetch fcitx5 https://github.com/fcitx/fcitx5.git 373a3ad4983ac07054d6ce3967a59c356af942ec

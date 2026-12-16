@@ -2,7 +2,7 @@
 
 全拼的增强解码使用 LibIME 1.1.18 的拼音图、KenLM 三元模型与 N-best 候选。现有增强解码开关控制这条通路；双拼、关闭增强解码或关闭简拼时沿用原解码器。LibIME 未成功加载时自动回退。
 
-`core/input/src/main/assets/libime` 随包提供模型、词库与数据版权文件。`LibimeAssets` 在后台校验 SHA256，写入临时文件后原子替换，并初始化原生解码器。该加载不会覆盖用户下载的旧词库或个人学习数据。
+`core/input/src/main/assets/libime` 随包提供词库与数据版权文件。KenLM 权重由拼音设置按需下载，校验 SHA-256 后放入 `files/cjk/libime-1.1.18/zh_CN.lm`。旧版已安装的同版本文件可继续使用。
 
 `LibimePinyin` 串行管理模型句柄。替换模型失败保留旧句柄；关闭或成功替换会使候选缓存失效。每次查询创建独立上下文，传入光标前的词，不调用 LibIME 的学习或保存接口；应用已有的学习和候选调整继续由 `CjkLearning` 处理。
 
@@ -26,13 +26,13 @@ ANDROID_NDK=/path/to/ndk native/libime-jni/build.sh
 | Zstd 1.5.7 | `f8745da6ff1ad1e7bab384bd1f9d742439278e99` |
 | Boost 1.92.0 CMake 压缩包 SHA256 | `9bed76128d4e46755dbe818487788c6fceb6f72b378f4daa49b7e1e600d9088d` |
 
-本机使用 `D:\.gradle\smileboard-libime-src` 的这些检出以及 Debian Boost 1.92.0 头文件。CMake 直接编译上游 Core、Pinyin、KenLM 与所需的 Fcitx Utils 源文件，省去桌面服务和工具依赖；没有修改上游解码算法。
+本机使用 `D:\.gradle\smileboard-libime-src` 的这些检出以及 Debian Boost 1.92.0 头文件。CMake 直接编译上游 Core、Pinyin、KenLM 与所需的 Fcitx Utils 源文件。`build.sh` 对 LibIME 应用 `segmentgraph-check.patch`，让拼音图比较和词典前缀匹配在多条切分路径汇合时只处理同一位置一次。
 
 上游编译依据包括 [LibIME Core](https://github.com/fcitx/libime/blob/1.1.18/src/libime/core/CMakeLists.txt)、[Pinyin](https://github.com/fcitx/libime/blob/1.1.18/src/libime/pinyin/CMakeLists.txt) 及 [Fcitx5 Android 接入](https://github.com/fcitx5-android/fcitx5-android/blob/master/lib/libime/src/main/cpp/CMakeLists.txt)。LibIME、Fcitx Utils 和模型数据使用 LGPL-2.1-or-later；完整第三方通知放在 `app/src/main/assets/licenses/libime-third-party.txt`。
 
 ## 验证入口
 
-`LibimeSpellingTest` 检查原始输入保留、变长前缀、多笔画映射、证据冲突和非法权重。`LibimeIntegrationTest` 使用 Android APK 内的模型与 JNI，检查句子纠错、简拼、换序、前缀消费、滑动备选、模型失败与恢复。
+`LibimeSpellingTest` 检查原始输入保留、变长前缀、多笔画映射、证据冲突和非法权重。`LibimeIntegrationTest` 使用已安装的 KenLM 权重与 APK 内的 JNI，检查句子纠错、简拼、换序、前缀消费、滑动备选、模型失败与恢复。
 
 `prepare-host.sh`、`run-host.ps1`、`run-host.sh` 是当前独立对测 Debian 环境的可选主机验证入口。它们运行生产 Kotlin composer 与此 JNI 源码，链接 Debian 的 LibIME 1.1.18；不加载旧 Rust 词库，不验证 Android 的资源安装与设备界面。
 

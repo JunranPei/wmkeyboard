@@ -314,6 +314,8 @@ object Lattice {
         /** Built through a repaired key ([Arc.correction]). */
         val corrected: Boolean = false,
         val remainder: String? = null,
+        /** Original syllable boundaries, separate from the joined key used for learning. */
+        val segmentedReading: String? = null,
     )
 
     /**

@@ -1,5 +1,7 @@
 package com.wasimaster.wmkeyboard.ime.ui
 
+import com.wasimaster.wmkeyboard.ime.PinyinGlideTrace
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -21,6 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +40,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -47,6 +53,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -152,6 +161,9 @@ internal fun PinyinComposingPreviewBar(
     ) {
         Text(
             text = label,
+            modifier = if (PinyinGlideTrace.enabled) PinyinGlideTrace.frame(
+                "reading", PinyinGlideTrace.content(liveGlideWord, listOf(label.text)),
+            ) else Modifier,
             fontSize = 13.sp,
             lineHeight = 16.sp,
             maxLines = 1,
@@ -390,6 +402,9 @@ internal fun CandidatePanelBody(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         background = actionBg.copy(alpha = 0.9f),
                         enabled = true,
+                        repeatOnHold = true,
+                        repeatDelayMs = state.settings.keyRepeat.startDelayMs,
+                        repeatIntervalMs = state.settings.keyRepeat.deleteMs,
                         onClick = {
                             roleFeedback(KeySoundTarget.of(KeySoundRole.DELETE))
                             if (state.lockedSyllableCount > 0) onPickReading("") else onBackspace()
@@ -427,14 +442,49 @@ private fun CandidateActionKey(
     background: Color,
     cornerRadius: androidx.compose.ui.unit.Dp = 10.dp,
     enabled: Boolean,
+    repeatOnHold: Boolean = false,
+    repeatDelayMs: Int = 300,
+    repeatIntervalMs: Int = 60,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val repeatScope = rememberCoroutineScope()
+    val action = rememberUpdatedState(onClick)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(cornerRadius))
             .background(background)
-            .clickable(enabled = enabled, onClick = onClick),
+            .then(
+                if (!repeatOnHold) {
+                    Modifier.clickable(enabled = enabled, onClick = onClick)
+                } else {
+                    Modifier.semantics {
+                        onClick {
+                            if (enabled) action.value()
+                            enabled
+                        }
+                    }.pointerInput(enabled, repeatDelayMs, repeatIntervalMs) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (!enabled) return@awaitEachGesture
+                            down.consume()
+                            action.value()
+                            val repeatJob = repeatScope.launch {
+                                kotlinx.coroutines.delay(repeatDelayMs.toLong().coerceAtLeast(0L))
+                                while (true) {
+                                    action.value()
+                                    kotlinx.coroutines.delay(repeatIntervalMs.toLong().coerceAtLeast(1L))
+                                }
+                            }
+                            try {
+                                waitForUpOrCancellation()
+                            } finally {
+                                repeatJob.cancel()
+                            }
+                        }
+                    }
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         content()

@@ -3,6 +3,12 @@
   "abis": ["arm64-v8a", "armeabi-v7a"],
   "base": [
     {
+      "name": "libwm_pumpkin.so",
+      "dir": "core/input/src/main/jniLibs",
+      "fdroidBuild": "native/pumpkin-jni/build.sh",
+      "keep": ["com.wasimaster.wmkeyboard.core.input.composer.PumpkinNative"]
+    },
+    {
       "name": "libwm_libime.so",
       "dir": "core/input/src/main/jniLibs",
       "fdroidBuild": "native/libime-jni/build.sh",

@@ -187,7 +187,11 @@ val noLocation = flag("wmkb.noLocation", "WMKB_NO_LOCATION")
 // `-Pwmkb.nativeDelivery=false` bundles everything as before.
 val nativeDelivery = flag("wmkb.nativeDelivery", "WMKB_NATIVE_DELIVERY", default = "true") &&
     !playStoreChannel
-if (nativeDelivery) apply(plugin = "wmkeyboard.native-pins")
+if (nativeDelivery) {
+    apply(plugin = "wmkeyboard.native-pins")
+    // Full Pinyin scores candidates offline, including on the first launch.
+    android.packaging.jniLibs.excludes.remove("**/libonnxruntime.so")
+}
 
 // The Keyman grids as a download (KeymanLayoutPack): `-Pwmkb.keymanLayoutPack=true`
 // leaves assets/layouts/kmn_* out of the APK and pins the pack that holds them,

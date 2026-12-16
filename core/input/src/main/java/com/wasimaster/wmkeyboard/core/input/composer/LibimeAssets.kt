@@ -9,7 +9,16 @@ import java.security.MessageDigest
 object LibimeAssets {
     @Synchronized
     fun initialize(context: Context): Boolean {
-        if (LibimePinyin.available) return true
+        val model = PumpkinModelStore.verifiedModelFile(context.filesDir, PumpkinModelStore.ModelKind.KENLM)
+        if (model == null) {
+            if (LibimePinyin.available) LibimePinyin.close()
+            PumpkinReranker.clear()
+            return false
+        }
+        if (LibimePinyin.available) {
+            initializePumpkin(context)
+            return true
+        }
         return try {
             val directory = File(context.filesDir, "cjk/libime-1.1.18").apply { check(isDirectory || mkdirs()) }
             fun data(name: String, sha256: String): File {
@@ -41,14 +50,29 @@ object LibimeAssets {
                     }
                 }
             }
-            val model = data("zh_CN.lm", "3588b3942c8fd62e1a6bd3bae8c7cadc0faf928c175b245224ed475862218387")
+            if (LibimePinyin.sentenceContext == null) {
+                runCatching {
+                    context.assets.open("dictionaries/pinyin_sentence_context.tsv").bufferedReader().useLines {
+                        LibimePinyin.sentenceContext = PinyinSentenceContext(it)
+                    }
+                }.onFailure { Log.w("LibimePinyin", "Sentence context unavailable", it) }
+            }
             val dictionary = data("sc.dict", "38b9ca9a350b68fb3c4dd1028ccb9a4f4fb9a14d01a6a71839aa074bdd34ef10")
             LibimePinyin.initialize(model, dictionary).also {
                 if (!it) Log.w("LibimePinyin", "LibIME unavailable: ${LibimePinyin.lastError}")
+                else initializePumpkin(context)
             }
         } catch (error: Exception) {
             Log.w("LibimePinyin", "Cannot install LibIME data", error)
             false
         }
+    }
+
+    @Synchronized
+    fun initializePumpkin(context: Context) {
+        val kind = CjkConfig.pinyinDecodingMode.wordChoiceModel
+        val model = kind?.let { PumpkinModelStore.verifiedModelFile(context.filesDir, it) }
+        if (kind != null && model != null) PumpkinReranker.initialize(context, model, kind)
+        else PumpkinReranker.clear()
     }
 }

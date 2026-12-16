@@ -161,6 +161,16 @@ enum class PinyinDecodingMode {
     ORIGINAL,
     ENHANCED,
     LIBIME,
+    PUMPKIN,
+    FLASH,
+    ;
+
+    val wordChoiceModel: PumpkinModelStore.ModelKind?
+        get() = when (this) {
+            FLASH -> PumpkinModelStore.ModelKind.FLASH
+            PUMPKIN -> PumpkinModelStore.ModelKind.PUMPKIN
+            else -> null
+        }
 }
 
 /**

@@ -7,6 +7,16 @@ class LibimeSpellingTest {
     private fun stroke(start: Int, typed: String, alternative: String, cost: Double = -0.5) =
         PinyinGlide.Stroke(start, typed, listOf(PinyinGlide.Alternative(alternative, cost)))
 
+    @Test fun localSyllableCannotOutrankEvidenceFromTheWholeStroke() {
+        val full = listOf(PinyinGlide.Alternative("niao", -1.75), PinyinGlide.Alternative("jiao", -3.39))
+        val local = PinyinGlide.Slot(0, "ni", listOf(PinyinGlide.Alternative("jiu", -0.61)))
+        val stroke = PinyinGlide.Stroke(0, "nihao", full, listOf(local))
+        val paths = LibimePinyin.spellings(stroke.typed, listOf(stroke), emptyList()).associateBy { it.text }
+        assertEquals(0.0, paths.getValue("nihao").penalty, 0.0)
+        assertEquals(-1.75, paths.getValue("niao").penalty, 0.0)
+        assertEquals(-3.39, paths.getValue("jiuhao").penalty, 0.0)
+    }
+
     @Test fun literalIsAlwaysRetained() {
         val paths = LibimePinyin.spellings("liqnbi", listOf(stroke(0, "liqn", "lian")), emptyList())
         assertEquals("liqnbi", paths[0].text)

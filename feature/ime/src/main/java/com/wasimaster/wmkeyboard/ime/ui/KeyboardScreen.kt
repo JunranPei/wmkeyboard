@@ -601,6 +601,7 @@ import com.wasimaster.wmkeyboard.core.tools.BuiltInSymbolSets
 import com.wasimaster.wmkeyboard.core.tools.HintModifiers
 import com.wasimaster.wmkeyboard.core.tools.HintPlan
 import com.wasimaster.wmkeyboard.core.tools.HintSurface
+import com.wasimaster.wmkeyboard.ime.PinyinGlideTrace
 import com.wasimaster.wmkeyboard.core.tools.SymbolSet
 import com.wasimaster.wmkeyboard.core.tools.buildHintPlan
 import com.wasimaster.wmkeyboard.core.tools.resolveSymbolSets
@@ -4890,6 +4891,7 @@ private fun TopBar(
                 stripContentAlpha.snapTo(0f)
             }
         } else if (stripContentVisible) {
+            if (stripContentAlpha.value == 1f) return@LaunchedEffect
             // Let the emoji lead into the strip before the words follow. Linear
             // rather than the default eased curve, which front-loads the ramp
             // and made even a long fade read as an instant pop.
@@ -5387,19 +5389,7 @@ private fun TopBar(
                     onPanelChange(PanelMode.TOOLBOX)
                 }
                 StripChipsAndWords(state.settings.suggestionStrip.chipsAtEnd) {
-                    if (liveGlideInstant) {
-                        CandidateStrip(
-                            candidates = state.livePinyinGlideCandidates,
-                            enabled = false,
-                            alpha = { 1f },
-                            textScale = state.settings.suggestionStrip.textScaleFor(state.language.id),
-                            room = stripRoom(state),
-                            onCandidate = onCandidate,
-                            onExpand = onCandidatesExpand,
-                        )
-                        return@StripChipsAndWords
-                    }
-                    if (StripOfferChips(
+                    if (!liveGlideInstant && StripOfferChips(
                             state, suggestionsShowing, onStripOfferAction, onDismissInlineSuggestions,
                             onOtpAccept, onOtpDismiss, stickerOffer,
                         )
@@ -5418,7 +5408,7 @@ private fun TopBar(
                         !state.settings.suggestionStrip.scrollable &&
                         !state.composer.isConversion && !shownInlineEmoji && !glideStripOnly
                     val keywordInSlot = fixedStrip && keywordChip
-                    if (StripAnswerChips(
+                    if (!liveGlideInstant && StripAnswerChips(
                             state, suggestionsShowing, recentClipChip, recentClipsBar, smart, keywordChip, keywordInSlot,
                             StripAnswerCallbacks(
                                 onToolTap, onSmartOpen, onSmartAccept, vocab, onDismissInlineSuggestions,
@@ -5431,7 +5421,7 @@ private fun TopBar(
                     }
                     // The AI continuation sits in front of the words, never in
                     // place of them: it cost a request and may be wrong.
-                    val aiSuggest = state.aiSuggest
+                    val aiSuggest = state.aiSuggest.takeUnless { liveGlideInstant }
                     // Or after them, kept in view at the end of the row with the
                     // words scrolling in what is left (#1087). With the chips at
                     // the far end it is one of them, so this stays out of the way.
@@ -6566,7 +6556,8 @@ private fun RowScope.StripWords(
     val readingOnStrip = if (state.readingInKeyboard() && !(state.composer === PinyinComposer && PinyinComposer.fullPinyin)) {
         state.composingPreview
     } else ""
-    if (shownInlineEmoji) {
+    val livePinyin = state.livePinyinGlideCandidates.isNotEmpty()
+    if (shownInlineEmoji && !livePinyin) {
         // A ":tada" buffer: emoji, in the emoji font, as many as fit
         // the scroll rather than the three slots words get.
         InlineEmojiChips(
@@ -6575,14 +6566,16 @@ private fun RowScope.StripWords(
             alpha = stripContentFade,
             onEmoji = onSuggestion,
         )
-    } else if (held.conversion || readingOnStrip.isNotEmpty()) {
+    } else if (livePinyin || held.conversion || readingOnStrip.isNotEmpty()) {
         CandidateStrip(
-            candidates = shownSuggestions,
-            enabled = suggestionsShowing,
+            candidates = if (livePinyin) state.livePinyinGlideCandidates else shownSuggestions,
+            traceReading = if (PinyinGlideTrace.enabled && state.composer === PinyinComposer)
+                state.livePinyinGlidePreview else null,
+            enabled = suggestionsShowing && !livePinyin,
             alpha = stripContentFade,
             textScale = state.settings.suggestionStrip.textScaleFor(state.language.id),
-            hints = if (suggestionsShowing) suggestionHintPlan(state) else null,
-            highlighted = state.candidateCursor,
+            hints = if (suggestionsShowing && !livePinyin) suggestionHintPlan(state) else null,
+            highlighted = if (livePinyin) -1 else state.candidateCursor,
             adjustable = state.composer.adjustsChoices,
             reading = readingOnStrip,
             room = stripRoom(state),
@@ -6590,6 +6583,7 @@ private fun RowScope.StripWords(
             onExpand = onCandidatesExpand,
             onAdjust = suggestionHold.onCandidateAdjust,
         )
+        if (livePinyin) return
     } else {
         // The join chip leads the row, visually apart from the three
         // word slots: it rewrites text already in the field, which a
@@ -7965,6 +7959,7 @@ internal fun RowScope.CandidateStrip(
     onExpand: () -> Unit,
     onAdjust: (String, Int, CandidateAdjustment) -> Unit = { _, _, _ -> },
     expanded: Boolean = false,
+    traceReading: String? = null,
 ) {
     val panel = LocalCandidatePanelState.current
     val listState = panel?.list ?: rememberLazyListState()
@@ -8076,7 +8071,11 @@ internal fun RowScope.CandidateStrip(
             ) {
                 Text(
                     text = suggestion,
-                    modifier = Modifier.onLargeLine(line).padding(horizontal = 10.dp),
+                    modifier = Modifier.onLargeLine(line).padding(horizontal = 10.dp).then(
+                        if (traceReading != null && index == 0) {
+                            PinyinGlideTrace.frame("candidate", PinyinGlideTrace.content(traceReading, candidates))
+                        } else Modifier,
+                    ),
                     style = textStyle.onLargeLine(line),
                     color = MaterialTheme.colorScheme.onSurface,
                     fontSize = line?.size ?: (CandidateFontSize * textScale),
@@ -23831,6 +23830,10 @@ private fun KeyRows(
                 gestureEnabled, spaceGlide, startSlop, cooldownMs, trailMs,
                 possessiveChar, twoThumbOn,
             ) {
+                if (androidx.tracing.Trace.isEnabled()) {
+                    androidx.tracing.Trace.beginSection(if (gestureEnabled) "WM:glidePointer/enabled" else "WM:glidePointer/disabled")
+                    androidx.tracing.Trace.endSection()
+                }
                 if (!gestureEnabled) return@pointerInput
                 // Two-thumb typing (#638): every finger is followed on its own,
                 // so a second one can swipe while the first is still down.
@@ -24176,6 +24179,8 @@ private fun KeyRows(
                     // claimed (#720), so the trail is drawn back to where the
                     // finger landed rather than starting in mid-air.
                     fun claim(x: Float, y: Float, t: Long) {
+                        androidx.tracing.Trace.beginSection("WM:glidePointer/claim")
+                        androidx.tracing.Trace.endSection()
                         isGesture = true
                         // A low start distance claims inside the hold's drift.
                         first.letGo()
@@ -24320,17 +24325,12 @@ private fun KeyRows(
                         val timeout = if (previewTimeout != null && gestureTimeout != null) {
                             minOf(previewTimeout, gestureTimeout)
                         } else previewTimeout ?: gestureTimeout
-                        val event = if (timeout == null) {
-                            awaitPointerEvent(PointerEventPass.Initial)
-                        } else {
-                            // The pointer scope's own withTimeoutOrNull, not
-                            // kotlinx's: it resumes the pending await with a
-                            // timeout and hands back null. A finger that is
-                            // genuinely still sends no events at all, which is
-                            // why the dwell is a timer and not a check on the
-                            // next move — the old check never ran for the
-                            // people holding stillest (#96).
-                            this.withTimeoutOrNull(timeout) { awaitPointerEvent(PointerEventPass.Initial) }
+                        val event = when {
+                            timeout == null -> awaitPointerEvent(PointerEventPass.Initial)
+                            // An expired timer needs no pointer await. Compose's
+                            // immediate timeout can resume the preceding await twice.
+                            timeout <= 0L -> null
+                            else -> this.withTimeoutOrNull(timeout) { awaitPointerEvent(PointerEventPass.Initial) }
                         }
                         // The hold offers its letters (#1519), and follows the
                         // finger until it has lifted, gone or started a glide.
@@ -24835,6 +24835,8 @@ private fun KeyRows(
                     }
                 }
                 } finally {
+                    androidx.tracing.Trace.beginSection("WM:glidePointer/stopped")
+                    androidx.tracing.Trace.endSection()
                     // A hold this loop will never see come due is the key's.
                     restGate.firstLetter.letGo()
                     // The dot a word after a pick starts at (#1639) is up

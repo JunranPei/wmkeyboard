@@ -1,0 +1,9 @@
+Zhiyi IME Pumpkin E88M (ml-pumpkin-1202), word choice, W8 ONNX
+https://huggingface.co/zhiyi-ime/zhiyi-ml-pumpkin-E88M
+Zhiyi IME Flash E73M (ml-flash-1213), word choice, W8 ONNX
+https://huggingface.co/zhiyi-ime/zhiyi-ml-flash-E73M
+Weights by Zhiyi IME, Apache License 2.0 (see apache-2.0.txt).
+The optional ONNX downloads are unchanged. The bundled tokenizer tables are a compact
+subset of the mmBERT-small tokenizer (Marone et al., 2025, MIT) and Zhiyi
+syllable IDs for Mandarin.
+https://huggingface.co/jhu-clsp/mmBERT-small

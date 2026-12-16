@@ -73,3 +73,19 @@ dependencies {
 // Tests that reach the Rust text engines load libwm_engine_jni for this
 // machine, which :core:language builds; see the comment on its task.
 tasks.withType<Test>().configureEach { dependsOn(":core:language:buildHostEngine") }
+
+val preparePumpkinAssets = tasks.register<PreparePumpkinAssetsTask>("preparePumpkinAssets") {
+    sourceDirectory.from(layout.buildDirectory.dir("pumpkin-source"))
+    prepareScript.set(rootProject.layout.projectDirectory.file("native/pumpkin-jni/prepare.py"))
+    outputDirectory.set(layout.buildDirectory.dir("generated/pumpkinAssets/libime"))
+    repositoryDirectory.set(rootProject.layout.projectDirectory)
+    python.set(providers.environmentVariable("PYTHON").orElse(
+        if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3",
+    ))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(preparePumpkinAssets, PreparePumpkinAssetsTask::outputDirectory)
+    }
+}

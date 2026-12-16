@@ -4178,6 +4178,8 @@ data class KeyboardUiState(
     val livePinyinGlidePreview: String = "",
     /** Display-only conversions of the current stroke, before it joins the composing buffer. */
     val livePinyinGlideCandidates: List<String> = emptyList(),
+    /** The lifted stroke joined the buffer and is waiting for conversion. */
+    val pinyinGlideFinishing: Boolean = false,
     /** Number of syllables currently locked by the left syllable rail. */
     val lockedSyllableCount: Int = 0,
     /**

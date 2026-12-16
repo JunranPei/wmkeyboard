@@ -541,6 +541,76 @@ class PinyinSyllableGlideDecoderTest {
     }
 
     @Test
+    fun resumedStrokeKeepsTheSameCandidateRankingAsFreshDecode() {
+        val (xs, ys) = swipePath("wojintianxiangqubeijingwanshangchihuoguoranhouhuijiakandianshiju", cornerCut = 0.10f)
+        val ts = LongArray(xs.size) { it * 12L }
+        val score: (String, String?) -> Double? = { reading, _ ->
+            if (reading.startsWith("wo'jin'tian")) -4.0 else -10.0
+        }
+        fun decode(size: Int, session: PinyinSyllableGlideDecoder.StrokeSession) =
+            PinyinSyllableGlideDecoder.decode(
+                xs.copyOf(size), ys.copyOf(size), qwerty, keyWidth, limit = 16,
+                ts = ts.copyOf(size), lmScorer = score, session = session,
+            )
+        val session = PinyinSyllableGlideDecoder.StrokeSession()
+        for (size in listOf(xs.size / 3, xs.size / 2, xs.size * 3 / 4, xs.size)) {
+            val resumed = decode(size, session)
+            assertTrue(resumed.isNotEmpty())
+            assertEquals(decode(size, PinyinSyllableGlideDecoder.StrokeSession()), resumed)
+        }
+        val checkpoints = session.beamCheckpoints
+        assertEquals(3, checkpoints.size)
+        val shorterSize = xs.size - 24
+        val shorter = decode(shorterSize, session)
+        assertEquals(decode(shorterSize, PinyinSyllableGlideDecoder.StrokeSession()), shorter)
+        assertTrue(session.beamCheckpoints.any { it in checkpoints.dropLast(1) })
+        assertTrue(checkpoints.last() !in session.beamCheckpoints)
+    }
+
+    @Test
+    fun laterSamplesCanCorrectAnEarlierSyllable() {
+        val (xs, ys) = swipePath("riguo")
+        val score: (String, String?) -> Double? = { reading, _ ->
+            when (reading) {
+                "ri" -> -2.0
+                "ru'guo" -> -5.8
+                else -> -16.0
+            }
+        }
+        val session = PinyinSyllableGlideDecoder.StrokeSession()
+        val prefix = PinyinSyllableGlideDecoder.decode(
+            xs.copyOf(9), ys.copyOf(9), qwerty, keyWidth, lmScorer = score, session = session,
+        )
+        assertEquals("ri", prefix.first().spelling)
+        val corrected = PinyinSyllableGlideDecoder.decode(
+            xs, ys, qwerty, keyWidth, lmScorer = score, session = session,
+        )
+        assertEquals("ruguo", corrected.first().spelling)
+    }
+
+    @Test
+    fun previewRescoresAdjacentKeyDriftWithinItsBudget() {
+        val (xs, ys) = swipePath("riguo")
+        val geometric = PinyinSyllableGlideDecoder.decode(
+            xs, ys, qwerty, keyWidth, limit = 8, preview = true, rescoreWithLibime = false,
+        )
+        assertEquals("ruiguo", geometric.first().spelling)
+
+        val scored = mutableListOf<String>()
+        val preview = PinyinSyllableGlideDecoder.decode(
+            xs, ys, qwerty, keyWidth, limit = 8, preview = true, context = "今天",
+            lmScorer = { pinyin, context ->
+                assertEquals("今天", context)
+                scored.add(pinyin)
+                if (pinyin == "ri'guo") -5.8 else -16.0
+            },
+        )
+        assertEquals("Rescored readings: $scored", "riguo", preview.first().spelling)
+        assertTrue(scored.size in 2..24)
+        assertTrue(preview.size <= 8 && preview.all { it.slots.isEmpty() })
+    }
+
+    @Test
     fun rescuesRuGuoAndYouYuTaiELeWhenFingerTouchesAdjacentI() {
         fun swipeLetters(letters: String): Pair<FloatArray, FloatArray> {
             val rawPts = letters.map { qwerty.getValue(it) }

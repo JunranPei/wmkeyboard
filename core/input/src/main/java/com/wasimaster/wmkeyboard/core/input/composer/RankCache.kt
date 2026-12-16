@@ -21,6 +21,11 @@ class RankCache<T> {
     @Volatile
     private var entry: Entry<T>? = null
 
+    internal fun find(buffer: String): T? {
+        val hit = entry
+        return hit?.takeIf { it.buffer == buffer && it.generation == CjkDictionaries.generation }?.value
+    }
+
     fun get(buffer: String, compute: () -> T): T {
         val hit = entry
         val generation = CjkDictionaries.generation

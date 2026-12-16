@@ -85,6 +85,7 @@ import androidx.core.view.inputmethod.InputConnectionCompat
 import androidx.core.view.inputmethod.InputContentInfoCompat
 import androidx.core.graphics.createBitmap
 import androidx.tracing.trace
+import androidx.tracing.Trace
 import com.wasimaster.wmkeyboard.config.BuildConfig
 import com.wasimaster.wmkeyboard.app.CameraPermissionActivity
 import com.wasimaster.wmkeyboard.app.DocScanActivity
@@ -944,6 +945,7 @@ import com.wasimaster.wmkeyboard.core.input.composer.DoublePinyinScheme
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinComposer
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinDecodingMode
 import com.wasimaster.wmkeyboard.core.input.composer.LibimeAssets
+import com.wasimaster.wmkeyboard.core.input.composer.PumpkinModelStore
 import com.wasimaster.wmkeyboard.core.input.composer.LibimePinyin
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinGlide
 import com.wasimaster.wmkeyboard.core.input.composer.PinyinSyllableGlideDecoder
@@ -1028,6 +1030,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -4475,6 +4478,7 @@ open class WMKeyboardService : InputMethodService() {
      * cancelling and relaunching a job per preview.
      */
     private val gesturePreviews = Channel<GesturePreviewRequest>(Channel.CONFLATED)
+    private var pinyinGlideFrame: PinyinGlideFrame? = null
 
     /** The words behind the last one of a chained stroke, oldest first, for Backspace to walk back. */
     private val chainBehind = ArrayDeque<ChainedWord>()
@@ -5895,6 +5899,15 @@ open class WMKeyboardService : InputMethodService() {
         window.window?.let { WindowCompat.setDecorFitsSystemWindows(it, false) }
 
         userUnlocked = DirectBoot.isUserUnlocked(this)
+        serviceScope.launch(Dispatchers.IO) {
+            PumpkinModelStore.statuses.map { states ->
+                states.filterValues { it == PumpkinModelStore.Status.Downloaded }.keys
+            }.distinctUntilChanged().collect {
+                if (userUnlocked && CjkConfig.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL) {
+                    LibimeAssets.initialize(this@WMKeyboardService)
+                }
+            }
+        }
         DebugLog.i("ime", "service created (unlocked=$userUnlocked)")
         // Two PackageManager lookups, before the first toolbar is laid out:
         // isSupportedTool reads the answer with no Context of its own, and a
@@ -6672,9 +6685,17 @@ open class WMKeyboardService : InputMethodService() {
                 pushRegister(settings)
                 // Chinese Pinyin options the composer reads at call time (it stays a
                 // parameter-less singleton). Pushed from the same block, like above.
-                CjkConfig.pinyinDecodingMode = settings.cjk.pinyinDecodingMode
-                if (settings.cjk.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL && !LibimePinyin.available) {
-                    serviceScope.launch(Dispatchers.IO) { LibimeAssets.initialize(this@WMKeyboardService) }
+                val previousPinyinMode = CjkConfig.pinyinDecodingMode
+                val pinyinMode = settings.cjk.pinyinDecodingMode
+                CjkConfig.pinyinDecodingMode = pinyinMode
+                if (userUnlocked && previousPinyinMode != pinyinMode) {
+                    serviceScope.launch(Dispatchers.IO) {
+                        if (CjkConfig.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL) {
+                            LibimeAssets.initialize(this@WMKeyboardService)
+                        } else {
+                            LibimeAssets.initializePumpkin(this@WMKeyboardService)
+                        }
+                    }
                 }
                 CjkConfig.jianpin = settings.cjk.pinyinJianpin
                 CjkConfig.fuzzyPinyin = settings.cjk.pinyinFuzzy
@@ -21109,15 +21130,43 @@ open class WMKeyboardService : InputMethodService() {
      * no space follows — the reading is only the start of a pick, and a second
      * swipe carries the same sentence on.
      */
-    private fun readingGlide(points: List<GesturePoint>, keys: List<KeyCenter>, keyWidthPx: Float) {
-        gestureGeneration.incrementAndGet()
-        suggestionJob?.cancel()
-        gestureJob?.cancel()
+    private fun readingGlide(
+        points: List<GesturePoint>,
+        keys: List<KeyCenter>,
+        keyWidthPx: Float,
+        frame: PinyinGlideFrame?,
+        generation: Int,
+    ) {
         val composer = _uiState.value.composer
         val keepPinyin = composer === PinyinComposer && PinyinComposer.fullPinyin
-        clearGlidePreview(keepPinyinPreview = keepPinyin)
+        val base = composing.toString()
+        val caret = readingCaret
+        val session = frame?.session ?: if (keepPinyin) PinyinSyllableGlideDecoder.StrokeSession() else null
+        session?.onFingerLift()
         gestureJob = serviceScope.launch {
-            val reading = onGlideLane { glideDecode(points, keys, keyWidthPx, phrase = composer === PinyinComposer && PinyinComposer.enhancedDecoding) }
+            val matchingFrame = frame?.takeIf { it.request.points == points }
+            if (keepPinyin) {
+                val stage = when {
+                    matchingFrame != null -> "matchingFrame"
+                    frame != null -> "newTail"
+                    else -> "noPreviewFrame"
+                }
+                trace("WM:pinyinGlide/" + stage) {}
+            }
+            if (matchingFrame == null) frame?.reading?.join()
+            val reading = matchingFrame?.reading?.await() ?: onGlideLane {
+                glideDecode(
+                    points, keys, keyWidthPx,
+                    phrase = composer === PinyinComposer && PinyinComposer.enhancedDecoding,
+                    checkPinyinActive = { ensureActive() },
+                    pinyinSession = session,
+                )
+            }
+            if (generation != gestureGeneration.get()) return@launch
+            if (keepPinyin && (composing.toString() != base || readingCaret != caret || !PinyinComposer.fullPinyin)) {
+                clearGlidePreview()
+                return@launch
+            }
             val word = reading.words.firstOrNull()
             val spelled = if (composer.glidesKanaReadings) {
                 word?.filter { it in 'ぁ'..'ゖ' || it == 'ー' }
@@ -21128,21 +21177,46 @@ open class WMKeyboardService : InputMethodService() {
                 if (keepPinyin) clearGlidePreview()
                 return@launch
             }
+            val start = composing.length
+            val appendAtEnd = readingCaret !in 0 until start
+            val stroke = if (keepPinyin && PinyinComposer.enhancedDecoding && appendAtEnd) {
+                val alternatives = PinyinGlide.alternatives(reading.words, reading.scores, spelled)
+                PinyinGlide.Stroke(start, spelled, alternatives, reading.pinyinSlots)
+                    .takeIf { it.alternatives.isNotEmpty() || it.slots.isNotEmpty() }
+            } else null
+            if (stroke != null && (base.isNotEmpty() || PinyinComposer.lockedSyllableCount == 0)) {
+                // Formatting the composing text reads the same ranked candidate
+                // list. Fill its cache before the main thread writes to the editor.
+                onTypingLane {
+                    trace("WM:pinyinGlide/finalHanzi") {
+                        PinyinComposer.prepareGlideCommit(base + spelled, stroke) { ensureActive() }
+                    }
+                }
+                if (generation != gestureGeneration.get()) return@launch
+                if (composing.toString() != base || readingCaret != caret ||
+                    _uiState.value.composer !== composer || !PinyinComposer.enhancedDecoding
+                ) {
+                    clearGlidePreview()
+                    return@launch
+                }
+            }
             val ic = currentInputConnection
             if (ic == null) {
                 if (keepPinyin) clearGlidePreview()
                 return@launch
             }
-            val start = composing.length
-            val appendAtEnd = readingCaret !in 0 until start
             appendComposing(spelled)
-            if (composer === PinyinComposer && PinyinComposer.enhancedDecoding && appendAtEnd) {
-                val alternatives = PinyinGlide.alternatives(reading.words, reading.scores, spelled)
-                if (alternatives.isNotEmpty() || reading.pinyinSlots.isNotEmpty()) {
-                    PinyinComposer.appendGlideStroke(PinyinGlide.Stroke(start, spelled, alternatives, reading.pinyinSlots))
+            if (stroke != null) PinyinComposer.appendGlideStroke(stroke)
+            if (keepPinyin) {
+                trace("WM:pinyinGlide/writeComposing") { updateComposingText(ic, keepPinyinGlidePreview = true) }
+                if (stroke != null && PinyinComposer.lockedSyllableCount == 0 && Trace.isEnabled()) {
+                    val displayed = _uiState.value.composingUnlockedSuffix.replace("'", "")
+                    val revised = displayed != (base + spelled).replace("'", "")
+                    trace(if (revised) "WM:pinyinGlide/revisedReading" else "WM:pinyinGlide/unchangedReading") {}
                 }
+            } else {
+                updateComposingText(ic)
             }
-            updateComposingText(ic)
             refreshSuggestions()
         }
     }
@@ -25338,7 +25412,7 @@ open class WMKeyboardService : InputMethodService() {
             state.captureTarget() == null && composer.focusedSegment(composing.toString()) == null
     }
 
-    private fun updateComposingText(ic: InputConnection) {
+    private fun updateComposingText(ic: InputConnection, keepPinyinGlidePreview: Boolean = false) {
         // Backspaced away letter by letter: nothing left for the mark to be on.
         if (composing.isEmpty()) takeNoSpaceEnd()
         val staged = if (
@@ -25402,8 +25476,9 @@ open class WMKeyboardService : InputMethodService() {
                 composingStagedHanzi = staged,
                 composingLockedPrefix = lockedPart,
                 composingUnlockedSuffix = unlockedPart,
-                livePinyinGlidePreview = "",
-                livePinyinGlideCandidates = emptyList(),
+                livePinyinGlidePreview = it.livePinyinGlidePreview.takeIf { keepPinyinGlidePreview }.orEmpty(),
+                livePinyinGlideCandidates = it.livePinyinGlideCandidates.takeIf { keepPinyinGlidePreview }.orEmpty(),
+                pinyinGlideFinishing = keepPinyinGlidePreview && it.livePinyinGlidePreview.isNotEmpty(),
                 lockedSyllableCount = lockedCount,
             )
         }
@@ -29242,6 +29317,16 @@ open class WMKeyboardService : InputMethodService() {
         return JapaneseUserWords.of(rows.map { it.reading to it.word })
     }
 
+    private fun loadPinyinSyllables(): Boolean {
+        if (PinyinSyllables.valid.isNotEmpty()) return true
+        return runCatching {
+            assets.open("dictionaries/pinyin_syllables.txt").bufferedReader().useLines {
+                PinyinSyllables.install(PinyinSyllables.parse(it))
+            }
+            PinyinSyllables.valid.isNotEmpty()
+        }.getOrDefault(false)
+    }
+
     /**
      * (Re)loads the Chinese/Japanese conversion tables from their downloaded
      * [CjkDictCatalog] packs and the lists imported for their languages. The
@@ -29284,11 +29369,7 @@ open class WMKeyboardService : InputMethodService() {
             // Ahead of the pack, whose arrival has the swipe spellings built, and
             // those are made from both. Built in between, full pinyin's had no
             // initials, and stayed that way until the pack changed.
-            runCatching {
-                assets.open("dictionaries/pinyin_syllables.txt").bufferedReader().useLines {
-                    PinyinSyllables.install(PinyinSyllables.parse(it))
-                }
-            }
+            loadPinyinSyllables()
             if (HanLevels.table.isEmpty) {
                 runCatching {
                     assets.open("dictionaries/han_levels.txt").bufferedReader().useLines {
@@ -35053,6 +35134,9 @@ open class WMKeyboardService : InputMethodService() {
             _uiState.update {
                 it.copy(
                     suggestions = extras.into(cands),
+                    livePinyinGlidePreview = if (it.pinyinGlideFinishing) "" else it.livePinyinGlidePreview,
+                    livePinyinGlideCandidates = if (it.pinyinGlideFinishing) emptyList() else it.livePinyinGlideCandidates,
+                    pinyinGlideFinishing = false,
                     conversionReadings = readings,
                     autocorrectWord = null,
                     expandedCandidates = extras.into(expanded),
@@ -35072,6 +35156,18 @@ open class WMKeyboardService : InputMethodService() {
             // Keys that share letters show what the candidates made of them.
             if (composer.settlePreview(typed) && composedPreview(_uiState.value, typed) != _uiState.value.composingPreview) {
                 currentInputConnection?.let(::updateComposingText)
+            }
+            // The current panel is ready. A new pick cancels this job, including
+            // any remaining speculative queries for the previous first option.
+            if (gridOpen && composer === PinyinComposer && state.settings.cjk.pinyinGroupedCandidates &&
+                readings.isNotEmpty() && _uiState.value.panel == PanelMode.CANDIDATES
+            ) {
+                onTypingLane {
+                    PinyinComposer.prepareReadingPick(typed, readings.first()) {
+                        ensureActive()
+                        _uiState.value.panel == PanelMode.CANDIDATES
+                    }
+                }
             }
         }
     }
@@ -38747,6 +38843,16 @@ open class WMKeyboardService : InputMethodService() {
      * A decoded stroke: the words it could be, and whether the top two are a
      * close call under the user's sensitivity tier.
      */
+    private class PinyinGlideFrame(
+        val request: GesturePreviewRequest,
+        val mode: PinyinDecodingMode,
+        val context: String,
+        val session: PinyinSyllableGlideDecoder.StrokeSession,
+        val reading: Deferred<GlideReading>,
+    ) {
+        @Volatile var commitGeneration: Int? = null
+    }
+
     private class GlideReading(
         val words: List<String>,
         val closeCall: Boolean,
@@ -39075,10 +39181,12 @@ open class WMKeyboardService : InputMethodService() {
         phrase: Boolean = false,
         /** A frame of a stroke still being drawn, which may decode under a smaller budget. */
         preview: Boolean = false,
+        checkPinyinActive: (() -> Unit)? = null,
+        pinyinSession: PinyinSyllableGlideDecoder.StrokeSession? = null,
     ): GlideReading = trace(ImeTrace.GLIDE_DECODE) {
         val state = _uiState.value
         if (state.composer === PinyinComposer && PinyinComposer.enhancedDecoding && PinyinComposer.fullPinyin) {
-            val pinyinReading = decodePinyinSyllableGlide(points, keys, keyWidthPx, preview)
+            val pinyinReading = decodePinyinSyllableGlide(points, keys, keyWidthPx, checkPinyinActive, pinyinSession)
             if (pinyinReading != null) {
                 val pinned = pinnedReading(pinyinReading, points, keys, keyWidthPx)
                 return@trace if (phrase) pinned else inStripOrder(pinned)
@@ -39095,7 +39203,8 @@ open class WMKeyboardService : InputMethodService() {
         points: List<GesturePoint>,
         keys: List<KeyCenter>,
         keyWidthPx: Float,
-        preview: Boolean,
+        checkActive: (() -> Unit)?,
+        session: PinyinSyllableGlideDecoder.StrokeSession?,
     ): GlideReading? {
         if (points.size < 2 || keyWidthPx <= 0f) return null
         val xs = FloatArray(points.size) { points[it].x }
@@ -39110,18 +39219,29 @@ open class WMKeyboardService : InputMethodService() {
             }
         }
         if (centers.size < 20) return null
-        val limit = if (preview) 4 else maxOf(glideDecodeLimit(), PinyinGlide.READING_POOL)
-        val results = PinyinSyllableGlideDecoder.decode(
+        val limit = maxOf(glideDecodeLimit(), PinyinGlide.READING_POOL)
+        var tracingStage = false
+        val onStage: ((String) -> Unit)? = if (Trace.isEnabled()) { stage ->
+            if (tracingStage) Trace.endSection()
+            Trace.beginSection("WM:pinyinGlide/" + stage)
+            tracingStage = true
+        } else null
+        val results = try {
+            PinyinSyllableGlideDecoder.decode(
             xs = xs,
             ys = ys,
             keyCenters = centers,
             keyWidthPx = keyWidthPx,
             limit = limit,
-            preview = preview,
-            rescoreWithLibime = !preview,
             context = CjkContext.before.takeIf { it.isNotEmpty() },
             ts = ts,
-        )
+            checkActive = checkActive,
+                session = session,
+                onStage = onStage,
+            )
+        } finally {
+            if (tracingStage) Trace.endSection()
+        }
         if (results.isEmpty()) return null
         val words = results.map { it.spelling }
         val scores = results.map { it.score }
@@ -39130,7 +39250,7 @@ open class WMKeyboardService : InputMethodService() {
             words = words,
             closeCall = closeCall,
             scores = scores,
-            pinyinSlots = if (!preview) results.first().slots else emptyList(),
+            pinyinSlots = results.first().slots,
         )
     }
 
@@ -40014,6 +40134,7 @@ open class WMKeyboardService : InputMethodService() {
      */
     private data class GlideGate(
         val languageId: String,
+        val enhancedFullPinyin: Boolean,
         /** The layout turns keystrokes into something other than the letters
          * pressed — Avro, Hangul, every CJK method. A stroke over such a grid
          * spells a reading, not a word. Not Telex or VNI: a stroke over those
@@ -40049,6 +40170,9 @@ open class WMKeyboardService : InputMethodService() {
             combine(_uiState, glideSourcesEpoch) { state, epoch ->
                 GlideGate(
                     languageId = state.language.id,
+                    enhancedFullPinyin = state.composer === PinyinComposer &&
+                        state.settings.cjk.pinyinDoublePinyin == DoublePinyinScheme.OFF &&
+                        state.settings.cjk.pinyinDecodingMode != PinyinDecodingMode.ORIGINAL,
                     converts = (state.composer.isTransliterating && !isVietnameseTransliterator(state)) ||
                         state.composer.isConversion,
                     phonetic = state.composer.phoneticLanguage
@@ -40124,7 +40248,14 @@ open class WMKeyboardService : InputMethodService() {
                     val measuredKey = Triple(gate.languageId, alphabet, wordsVersion)
                     val putOff = allowed && engine != null && deviceLoad.level == LoadLevel.HEAVY &&
                         glideCoverageMeasured == measuredKey
-                    val ready = if (putOff) {
+                    // The syllable decoder can read a full letter grid before the
+                    // legacy word trie or the suggestion engine has loaded.
+                    val syllableDecoderReady = gate.enhancedFullPinyin && gate.phonetic == PINYIN_GLIDE &&
+                        PINYIN_GLIDE_KEYS.all { it.code in alphabet } &&
+                        (PinyinSyllables.valid.isNotEmpty() || withContext(Dispatchers.IO) { loadPinyinSyllables() })
+                    val ready = if (syllableDecoderReady) {
+                        true
+                    } else if (putOff) {
                         glideCoverageDeferred = true
                         _uiState.value.glideReady
                     } else {
@@ -40172,6 +40303,10 @@ open class WMKeyboardService : InputMethodService() {
                         missingList -> glideWordListOffer(gate.languageId)
                         phoneticBare -> phoneticWordListOffer(gate.languageId)
                         else -> null
+                    }
+                    if (_uiState.value.glideReady != ready && Trace.isEnabled()) {
+                        Trace.beginSection(if (ready) "WM:glideReady/yes" else "WM:glideReady/no")
+                        Trace.endSection()
                     }
                     _uiState.update {
                         if (it.glideReady == ready && it.glideWordListOffer == offer &&
@@ -40244,6 +40379,9 @@ open class WMKeyboardService : InputMethodService() {
         }
         syncGlideTriggers(state)
         if (swipeJoinsWord(state)) noteLiveDuetStroke(points)
+        if (livePinyinPreview && PinyinGlideTrace.enabled) {
+            PinyinGlideTrace.sample("request", gestureGeneration.get(), points)
+        }
         gesturePreviews.trySend(
             GesturePreviewRequest(
                 points, strokeKeys(keys), keyWidthPx, case, gestureGeneration.get(),
@@ -40293,22 +40431,115 @@ open class WMKeyboardService : InputMethodService() {
      */
     private fun startGesturePreviewConsumer() {
         serviceScope.launch {
+            data class PinyinPreview(
+                val generation: Int,
+                val mode: PinyinDecodingMode,
+                val base: String,
+                val stroke: PinyinGlide.Stroke,
+            )
+
+            fun PinyinPreview.isCurrent(): Boolean =
+                generation == gestureGeneration.get() && mode == CjkConfig.pinyinDecodingMode &&
+                    _uiState.value.composer === PinyinComposer && PinyinComposer.fullPinyin &&
+                    composing.toString() == base &&
+                    (readingCaret.takeIf { it in 0 until base.length } ?: base.length) == stroke.start
+
+            var lastPinyinPreview: PinyinPreview? = null
+            suspend fun publishPinyinPreview(preview: PinyinPreview, frame: PinyinGlideFrame?) {
+                if (!preview.isCurrent()) return
+                val shown = _uiState.value.livePinyinGlideCandidates
+                if (preview == lastPinyinPreview && shown.isNotEmpty()) {
+                    if (PinyinGlideTrace.enabled && frame != null) {
+                        PinyinGlideTrace.sample("same", preview.generation, frame.request.points,
+                            PinyinGlideTrace.content(preview.stroke.typed, shown))
+                    }
+                    return
+                }
+                val (generation, _, base, stroke) = preview
+                val caret = stroke.start
+                val buffer = base.substring(0, caret) + stroke.typed + base.substring(caret)
+                val candidates = try {
+                    onTypingLane {
+                        trace("WM:pinyinGlide/hanzi") {
+                            PinyinComposer.previewGlideCandidates(buffer, stroke) {
+                                ensureActive()
+                                val current = gestureGeneration.get()
+                                if (generation != current && frame?.commitGeneration != current) {
+                                    throw kotlinx.coroutines.CancellationException("Pinyin glide preview expired")
+                                }
+                            }
+                        }
+                    }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    return
+                }
+                if (!preview.isCurrent()) return
+                lastPinyinPreview = preview
+                if (PinyinGlideTrace.enabled && frame != null) {
+                    PinyinGlideTrace.sample("result", generation, frame.request.points,
+                        PinyinGlideTrace.content(stroke.typed, candidates))
+                }
+                trace("WM:pinyinGlide/publishPreview") {
+                    _uiState.update {
+                        it.copy(
+                            livePinyinGlidePreview = stroke.typed,
+                            livePinyinGlideCandidates = candidates,
+                            pinyinGlideFinishing = false,
+                        )
+                    }
+                }
+            }
+
+            // Geometry can advance while the previous reading is converted.
+            // Keep only the newest reading waiting for the conversion lane.
+            val pinyinConversions = Channel<Pair<PinyinPreview, PinyinGlideFrame?>>(Channel.CONFLATED)
+            launch {
+                for ((preview, frame) in pinyinConversions) publishPinyinPreview(preview, frame)
+            }
             // The finished segments' readings, decoded once each, for the
             // stroke they came from. Only this coroutine touches them.
             val finished = ArrayList<GlideReading>()
             var finishedGeneration = -1
-            var lastPinyinPreview: Pair<String, PinyinGlide.Stroke>? = null
             for (request in gesturePreviews) {
                 if (request.generation != gestureGeneration.get()) continue
                 if (finishedGeneration != request.generation) {
                     finished.clear()
                     finishedGeneration = request.generation
-                    lastPinyinPreview = null
                 }
                 // Paced at the end of the loop: see GLIDE_PREVIEW_PACE_FROM_MS.
                 val readFrom = SystemClock.uptimeMillis()
                 var phraseSoFar = emptyList<String>()
-                val reading = onGlideLane {
+                val frame = if (_uiState.value.composer === PinyinComposer && PinyinComposer.fullPinyin &&
+                    request.tokens == null && request.chain.isEmpty()
+                ) {
+                    val mode = CjkConfig.pinyinDecodingMode
+                    val context = CjkContext.before
+                    val session = pinyinGlideFrame?.takeIf {
+                        it.request.generation == request.generation && it.mode == mode && it.context == context &&
+                            it.request.keyWidthPx == request.keyWidthPx && it.request.keys == request.keys
+                    }?.session ?: PinyinSyllableGlideDecoder.StrokeSession()
+                    val reading = async {
+                        onGlideLane {
+                            glideDecode(
+                                request.points, request.keys, request.keyWidthPx,
+                                phrase = PinyinComposer.enhancedDecoding,
+                                checkPinyinActive = { ensureActive() },
+                                pinyinSession = session,
+                            )
+                        }
+                    }
+                    PinyinGlideFrame(request, mode, context, session, reading)
+                        .also { pinyinGlideFrame = it }
+                } else null
+                val reading = if (frame != null) {
+                    try {
+                        frame.reading.await()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        ensureActive()
+                        continue
+                    }
+                } else onGlideLane {
                     // Same sources as the final decode, so the previewed word
                     // never differs from the one that commits on finger-up.
                     request.tokens?.let {
@@ -40356,18 +40587,18 @@ open class WMKeyboardService : InputMethodService() {
                     val caret = readingCaret.takeIf { it in 0 until base.length } ?: base.length
                     val stroke = PinyinGlide.Stroke(
                         caret, liveSpelling, PinyinGlide.alternatives(reading.words, reading.scores, liveSpelling),
+                        reading.pinyinSlots,
                     )
-                    val previewBuffer = base.substring(0, caret) + liveSpelling + base.substring(caret)
-                    val preview = previewBuffer to stroke
-                    if (preview == lastPinyinPreview && currentState.livePinyinGlideCandidates.isNotEmpty()) continue
-                    val liveCands = onTypingLane { PinyinComposer.previewGlideCandidates(previewBuffer, stroke) }
-                    if (request.generation != gestureGeneration.get() || composing.toString() != base ||
-                        _uiState.value.composer !== PinyinComposer || !PinyinComposer.fullPinyin ||
-                        (readingCaret.takeIf { it in 0 until base.length } ?: base.length) != caret
-                    ) continue
-                    lastPinyinPreview = preview
-                    _uiState.update {
-                        it.copy(livePinyinGlidePreview = liveSpelling, livePinyinGlideCandidates = liveCands)
+                    val mode = frame?.mode ?: CjkConfig.pinyinDecodingMode
+                    val preview = PinyinPreview(request.generation, mode, base, stroke)
+                    if (PinyinGlideTrace.enabled) {
+                        PinyinGlideTrace.sample("decoded", request.generation, request.points)
+                    }
+                    if (mode == PinyinDecodingMode.ORIGINAL) {
+                        publishPinyinPreview(preview, frame)
+                        paceGlidePreview(readFrom)
+                    } else {
+                        pinyinConversions.trySend(preview to frame)
                     }
                     continue
                 }
@@ -40451,14 +40682,16 @@ open class WMKeyboardService : InputMethodService() {
                 // it, and the lift's own read began beside a preview still
                 // running. A phone that reads in a few milliseconds never
                 // waits here.
-                val spent = SystemClock.uptimeMillis() - readFrom
-                if (spent >= GLIDE_PREVIEW_PACE_FROM_MS) {
-                    // Twice as long under load, so the trail's frames and
-                    // the lift's read get the core the previews were holding.
-                    val stretch = deviceLoad.backgroundWorkStretch().coerceAtMost(2)
-                    delay((spent * stretch).coerceAtMost(GLIDE_PREVIEW_PACE_MAX_MS * stretch))
-                }
+                paceGlidePreview(readFrom)
             }
+        }
+    }
+
+    private suspend fun paceGlidePreview(startedAt: Long) {
+        val spent = SystemClock.uptimeMillis() - startedAt
+        if (spent >= GLIDE_PREVIEW_PACE_FROM_MS) {
+            val stretch = deviceLoad.backgroundWorkStretch().coerceAtMost(2)
+            delay((spent * stretch).coerceAtMost(GLIDE_PREVIEW_PACE_MAX_MS * stretch))
         }
     }
 
@@ -40565,6 +40798,8 @@ open class WMKeyboardService : InputMethodService() {
      * cancel restores them.
      */
     private fun clearGlidePreview(keepPinyinPreview: Boolean = false) {
+        pinyinGlideFrame?.reading?.cancel()
+        pinyinGlideFrame = null
         // Every exit from a stroke comes through here, so the steadiness gate
         // is reset here too: a new stroke must never inherit the last one's
         // word, or its first reading would be judged against a stranger.
@@ -40577,6 +40812,7 @@ open class WMKeyboardService : InputMethodService() {
                 glideStroke = GlideStrokeUi(),
                 livePinyinGlidePreview = if (keepPinyinPreview) state.livePinyinGlidePreview else "",
                 livePinyinGlideCandidates = if (keepPinyinPreview) state.livePinyinGlideCandidates else emptyList(),
+                pinyinGlideFinishing = keepPinyinPreview && state.pinyinGlideFinishing,
                 // Only the promise this stroke made. A flick short enough to
                 // publish no preview at all leaves whatever the composing word
                 // had claimed, which is still true of the field behind it.
@@ -41931,13 +42167,27 @@ open class WMKeyboardService : InputMethodService() {
         }
 
         val shiftAtGesture = shiftForGlide(state.shiftState, verdict.caseAt(0))
+        val keepPinyin = state.composer === PinyinComposer && PinyinComposer.fullPinyin
+        val frame = pinyinGlideFrame?.takeIf {
+            keepPinyin && it.request.generation == gestureGeneration.get() &&
+                it.mode == CjkConfig.pinyinDecodingMode && it.context == CjkContext.before &&
+                it.request.keyWidthPx == keyWidthPx && it.request.keys == keys
+        }
+        val matchingFrame = frame?.takeIf { it.request.points == points }
+        // Appending a glide to an all-glide buffer uses the same rank key as the preview.
+        if (matchingFrame != null && PinyinComposer.enhancedDecoding && !swipeJoinsWord(state) &&
+            !(state.settings.octopus.enabled && state.settings.octopus.flickCommits && state.octopus.isNotEmpty()) &&
+            readingCaret !in 0 until composing.length && composingTouch.none { it != null }
+        ) {
+            matchingFrame.commitGeneration = matchingFrame.request.generation + 1
+        }
         // Retires every preview from this stroke, in flight or queued, once
         // the word on screen is read: the lift owes it the word (#816).
-        gestureGeneration.incrementAndGet()
+        val generation = gestureGeneration.incrementAndGet()
         suggestionJob?.cancel()
         gestureJob?.cancel()
         val shownAtLift = previewGate.shown
-        val keepPinyin = state.composer === PinyinComposer && PinyinComposer.fullPinyin && PinyinComposer.enhancedDecoding
+        if (matchingFrame != null) pinyinGlideFrame = null
         clearGlidePreview(keepPinyinPreview = keepPinyin)
         // A quick flick straight up off a key carrying a word takes that word.
         // Asked here, at the lift: a flick is over in a tenth of a second, so
@@ -41955,7 +42205,8 @@ open class WMKeyboardService : InputMethodService() {
         // joins the word in progress instead of being one (#638, #595).
         if (duetSwipe(state, points, keys, keyWidthPx, shiftAtGesture)) return
         if (state.composer === PinyinComposer || state.composer.glidesKanaReadings) {
-            readingGlide(points, keys, keyWidthPx)
+            readingGlide(points, keys, keyWidthPx, frame, generation)
+            if (keepPinyin) holdLiftsForGlide()
             return
         }
         gestureJob = serviceScope.launch {

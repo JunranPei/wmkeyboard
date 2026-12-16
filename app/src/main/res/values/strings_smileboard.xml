@@ -1,10 +1,17 @@
 <resources>
     <string name="smileboard_fork_attribution">WM SmileBoard, based on WM Keyboard by Wasi Master. Upstream source: https://github.com/wasi-master/wmkeyboard. Original copyright and MIT licence retained.</string>
     <string name="smileboard_pinyin_decoder_title">Pinyin decoding</string>
-    <string name="smileboard_pinyin_decoder_subtitle">Built-in full Pinyin; uses the same dictionaries and learned words</string>
+    <string name="smileboard_pinyin_decoder_subtitle">Full Pinyin. LibIME needs the KenLM download. Flash and Pumpkin also need their own download.</string>
     <string name="smileboard_pinyin_decoder_standard">Original</string>
     <string name="smileboard_pinyin_decoder_joint">Sentence correction (built-in)</string>
     <string name="smileboard_pinyin_decoder_libime">Sentence correction (LibIME)</string>
+    <string name="smileboard_pinyin_model_flash">Flash E73M</string>
+    <string name="smileboard_pinyin_model_pumpkin">Pumpkin E88M</string>
+    <string name="smileboard_pinyin_model_download_hint">Optional %1$s download</string>
+    <string name="smileboard_pinyin_model_downloading">Downloading %1$s of %2$s</string>
+    <string name="smileboard_pinyin_model_paused">Paused at %1$s</string>
+    <string name="smileboard_pinyin_model_ready">Downloaded</string>
+    <string name="smileboard_pinyin_model_failed">Download failed, try again</string>
     <string name="smileboard_pinyin_panel_title">Grouped Pinyin candidates</string>
     <string name="smileboard_pinyin_panel_subtitle">Show Pinyin reading groups and a single-character filter beside expanded candidates</string>
     <string name="smileboard_candidate_pin_row_title">Keep the first candidate row</string>

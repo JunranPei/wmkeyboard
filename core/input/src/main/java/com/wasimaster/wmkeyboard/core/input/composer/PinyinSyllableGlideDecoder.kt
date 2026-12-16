@@ -25,8 +25,11 @@ object PinyinSyllableGlideDecoder {
     )
 
     private const val STEP_ARC_KW = 0.48f
+    private const val SESSION_STEP_ARC_KW = 0.64f
+    private const val MAX_SESSION_SAMPLES = 640
     private const val MIN_SAMPLES = 24
     private const val MAX_SAMPLES = 136
+    private const val EXTRA_LONG_STROKE_SAMPLES = 72
     private const val SIGMA = 0.58f
     private const val MAX_POINT_COST = 14.0f
     private const val START_LETTER_MAX_COST = 3.8f
@@ -56,9 +59,129 @@ object PinyinSyllableGlideDecoder {
     private const val MAX_TRANSITION_SPAN_KW = 11.5f
     private const val MAX_EDGES_PER_START_SYLLABLE = 2
     private const val DEFAULT_BEAM_WIDTH = 52
-    private const val PREVIEW_BEAM_WIDTH = 18
+    private const val PREVIEW_BEAM_WIDTH = 32
+    private const val PREVIEW_RESCORE_POOL = 24
+    internal const val MAX_STROKE_SYLLABLES = 32
+    private const val INLINE_LM_WINDOW = 24
+    private const val FINISH_WINDOW = 256
 
-    private class TrieNode(val letter: Int) {
+    internal class SylEdge(
+        val tStart: Int,
+        val tEnd: Int,
+        val syllable: String,
+        val syllableId: Int,
+        val firstChar: Int,
+        val lastChar: Int,
+        val cost: Float,
+    )
+
+    // Refilled per sample. All referenced edges already live in the stroke lattice.
+    private class Transitions {
+        var sample = -1
+            private set
+        var size = 0
+            private set
+        var edges = arrayOfNulls<SylEdge>(32)
+            private set
+        var costs = FloatArray(32)
+            private set
+
+        fun reset(at: Int) {
+            sample = at
+            size = 0
+        }
+
+        fun add(edge: SylEdge, cost: Float) {
+            if (size == edges.size) {
+                edges = edges.copyOf(size * 2)
+                costs = costs.copyOf(size * 2)
+            }
+            edges[size] = edge
+            costs[size++] = cost
+        }
+    }
+
+    /** Scratch state for one stroke. Call decode serially when sharing a session. */
+    class StrokeSession {
+        @Volatile var fingerLifted = false
+            private set
+
+        fun onFingerLift() { fingerLifted = true }
+
+        internal var lattice: LatticePrefix? = null
+        internal var beamCheckpoints: List<BeamPrefix> = emptyList()
+    }
+
+    internal class BeamState(
+        val tStart: Int,
+        val tEnd: Int,
+        val lastChar: Int,
+        val cost: Float,
+        val syllable: String,
+        val prev: BeamState?,
+        val sylCount: Int,
+        val fullSpelling: String = if (prev == null) syllable else prev.fullSpelling + syllable,
+        val order: Int = 0,
+    ) {
+        private var joined: String? = null
+        val joinedPinyin: String
+            get() {
+                joined?.let { return it }
+                val reading = if (prev == null) syllable else prev.joinedPinyin + "'" + syllable
+                joined = reading
+                return reading
+            }
+
+        fun syllablesList(): List<String> {
+            val out = ArrayList<String>(sylCount)
+            var cur: BeamState? = this
+            while (cur != null) {
+                out.add(cur.syllable)
+                cur = cur.prev
+            }
+            out.reverse()
+            return out
+        }
+
+        fun spansList(): List<Triple<Int, Int, String>> {
+            val out = ArrayList<Triple<Int, Int, String>>(sylCount)
+            var cur: BeamState? = this
+            while (cur != null) {
+                out.add(Triple(cur.tStart, cur.tEnd, cur.syllable))
+                cur = cur.prev
+            }
+            out.reverse()
+            return out
+        }
+    }
+
+    internal class BeamPrefix(
+        val next: Int,
+        val buckets: List<List<BeamState>>,
+        val bestCosts: FloatArray,
+        val nextOrder: Int,
+        val lmScores: Map<String, Double>,
+        val inlineCalls: Int,
+        val lastInline: Int,
+        val context: String?,
+        val scorer: ((String, String?) -> Double?)?,
+        val preview: Boolean,
+    )
+
+    internal class LatticePrefix(
+        val x: FloatArray,
+        val y: FloatArray,
+        val keyX: FloatArray,
+        val keyY: FloatArray,
+        val valid: Set<String>,
+        val edges: List<List<SylEdge>>,
+        val velocityCosts: FloatArray?,
+        val chordStride: Int,
+        val chordLengths: FloatArray,
+        val chordDeviations: FloatArray,
+    )
+
+    private class TrieNode(val prefix: String) {
         val children = IntArray(26) { -1 }
         var syllable: String? = null
         var priorCost: Float = 0f
@@ -73,7 +196,7 @@ object PinyinSyllableGlideDecoder {
         val existing = cachedTrie
         if (existing != null && existing.sourceValid === valid) return existing
         val nodes = ArrayList<TrieNode>(valid.size * 2 + 16)
-        nodes.add(TrieNode(-1))
+        nodes.add(TrieNode(""))
         val dict = CjkDictionaries.pinyin
         val rawFreqs = HashMap<String, Int>(valid.size)
         var maxFreq = 1
@@ -94,7 +217,7 @@ object PinyinSyllableGlideDecoder {
                 if (next == -1) {
                     next = nodes.size
                     nodes[u].children[idx] = next
-                    nodes.add(TrieNode(idx))
+                    nodes.add(TrieNode(nodes[u].prefix + ch))
                 }
                 u = next
             }
@@ -116,8 +239,9 @@ object PinyinSyllableGlideDecoder {
      * @param keyCenters Map of lowercase `'a'..'z'` to `(x, y)` key centers in pixels.
      * @param keyWidthPx Width of one standard letter key in pixels.
      * @param limit Maximum number of distinct Pinyin sequences to return.
-     * @param preview True while the finger is still moving (uses a faster beam, skips LibIME rescoring).
+     * @param preview True while the finger is still moving (bounds search and omits slot expansion).
      * @param rescoreWithLibime When true and LibIME is available, rescores top geometric candidates
+     * @param session Reuses the stable syllable edges as new samples arrive on the same stroke.
      *   using LibIME sentence log-probability so linguistically valid phrases outrank geometric ties.
      * @param context Optional preceding Hanzi word for LibIME bigram context.
      */
@@ -129,11 +253,35 @@ object PinyinSyllableGlideDecoder {
         keyWidthPx: Float,
         limit: Int = PinyinGlide.READING_POOL,
         preview: Boolean = false,
-        rescoreWithLibime: Boolean = !preview,
+        rescoreWithLibime: Boolean = true,
         context: String? = null,
         ts: LongArray? = null,
         lmScorer: ((String, String?) -> Double?)? = null,
+        checkActive: (() -> Unit)? = null,
+        session: StrokeSession? = null,
+        onStage: ((String) -> Unit)? = null,
+    ): List<Result> = decodeTrajectory(
+        xs, ys, keyCenters, keyWidthPx, limit, preview, rescoreWithLibime, context, ts,
+        lmScorer, checkActive, session, onStage, incompleteTail = false,
+    )
+
+    private fun decodeTrajectory(
+        xs: FloatArray,
+        ys: FloatArray,
+        keyCenters: Map<Char, Pair<Float, Float>>,
+        keyWidthPx: Float,
+        limit: Int,
+        preview: Boolean,
+        rescoreWithLibime: Boolean,
+        context: String?,
+        ts: LongArray?,
+        lmScorer: ((String, String?) -> Double?)?,
+        checkActive: (() -> Unit)?,
+        session: StrokeSession?,
+        onStage: ((String) -> Unit)?,
+        incompleteTail: Boolean,
     ): List<Result> {
+        onStage?.invoke(if (incompleteTail) "incompleteTail" else "resample")
         val valid = PinyinSyllables.valid
         if (valid.isEmpty() || xs.size < 2 || xs.size != ys.size || keyWidthPx <= 0f || keyCenters.size < 20) {
             return emptyList()
@@ -168,17 +316,20 @@ object PinyinSyllableGlideDecoder {
             cumArc[i] = cumArc[i - 1] + sqrt(dx * dx + dy * dy)
         }
         val totalArc = cumArc[rawN - 1]
-        if (totalArc < 0.35f) return emptyList()
+        if (!totalArc.isFinite() || totalArc < 0.35f) return emptyList()
 
-        val numSamples = (totalArc / STEP_ARC_KW).toInt().coerceIn(MIN_SAMPLES, MAX_SAMPLES)
+        val sampleLimit = MAX_SAMPLES + (totalArc - 96f).toInt().coerceIn(0, EXTRA_LONG_STROKE_SAMPLES)
+        val fixedSamples = kotlin.math.ceil(totalArc / SESSION_STEP_ARC_KW).toInt().coerceAtMost(MAX_SESSION_SAMPLES + 1) + 1
+        val reuseLattice = session != null && fixedSamples in MIN_SAMPLES..MAX_SESSION_SAMPLES
+        val numSamples = if (reuseLattice) fixedSamples else (totalArc / STEP_ARC_KW).toInt().coerceIn(MIN_SAMPLES, sampleLimit)
         val sx = FloatArray(numSamples)
         val sy = FloatArray(numSamples)
         val hasTimestamps = ts != null && ts.size == rawN && ts[rawN - 1] > ts[0]
         val st = if (hasTimestamps) FloatArray(numSamples) else null
-        val stepArc = totalArc / (numSamples - 1)
+        val stepArc = if (reuseLattice) SESSION_STEP_ARC_KW else totalArc / (numSamples - 1)
         var rawIdx = 0
         for (t in 0 until numSamples) {
-            val target = t * stepArc
+            val target = (t * stepArc).coerceAtMost(totalArc)
             while (rawIdx < rawN - 2 && cumArc[rawIdx + 1] < target) rawIdx++
             val segLen = cumArc[rawIdx + 1] - cumArc[rawIdx]
             val frac = if (segLen > 1e-6f) ((target - cumArc[rawIdx]) / segLen).coerceIn(0f, 1f) else 0f
@@ -200,7 +351,8 @@ object PinyinSyllableGlideDecoder {
             speeds[1] = speeds[2]
             speeds[numSamples - 2] = speeds[numSamples - 3]
             speeds[numSamples - 1] = speeds[numSamples - 3]
-            val interior = speeds.copyOfRange(2, numSamples - 2)
+            // Earlier costs must stay comparable as new motion arrives.
+            val interior = speeds.copyOfRange(2, if (reuseLattice) 14 else numSamples - 2)
             interior.sort()
             val medianSpeed = interior[interior.size / 2].coerceAtLeast(0.5f)
             FloatArray(numSamples) { t ->
@@ -270,6 +422,7 @@ object PinyinSyllableGlideDecoder {
                 }
             }
         }
+        onStage?.invoke("lattice")
         // 3. Build sparse Syllable Lattice: edges (tStart -> tEnd, syllable, firstChar, lastChar, internalCost).
         val trie = trieOf(valid)
         val nodes = trie.nodes
@@ -280,15 +433,35 @@ object PinyinSyllableGlideDecoder {
         val travelSlack = 0.55f * stepArc
         val transTravelSlack = maxOf(0.55f * stepArc, 0.80f)
 
+        var unchanged = 0
+        val previous = if (reuseLattice) session?.lattice else null
+        if (previous != null && previous.valid === valid &&
+            previous.keyX.contentEquals(kx) && previous.keyY.contentEquals(ky)
+        ) {
+            val common = min(numSamples, previous.x.size)
+            while (unchanged < common && sx[unchanged] == previous.x[unchanged] &&
+                sy[unchanged] == previous.y[unchanged]
+            ) unchanged++
+        }
+
         // Precompute chord-length and chord-deviation penalties once for all reachable (pt, t) pairs
         // so inner DP/beam loops do O(1) lookups instead of recomputing distances repeatedly.
         val maxChordSpan = maxOf(maxStepGap, maxTransSteps)
-        val chordLenTable = FloatArray(numSamples * numSamples)
-        val chordDevTable = FloatArray(numSamples * numSamples)
-        for (pt in 0 until numSamples - 1) {
+        val chordStride = maxChordSpan + 1
+        val chordLenTable = FloatArray(numSamples * chordStride)
+        val chordDevTable = FloatArray(numSamples * chordStride)
+        // A row can be copied when every sample it spans is unchanged.
+        val stableChordEnd = if (previous?.chordStride == chordStride) unchanged else 0
+        val stableChordRows = (stableChordEnd - maxChordSpan).coerceAtLeast(0)
+        if (stableChordRows > 0) {
+            val cells = stableChordRows * chordStride
+            previous!!.chordLengths.copyInto(chordLenTable, endIndex = cells)
+            previous.chordDeviations.copyInto(chordDevTable, endIndex = cells)
+        }
+        for (pt in stableChordRows until numSamples - 1) {
             val x0 = sx[pt]
             val y0 = sy[pt]
-            val rowOff = pt * numSamples
+            val rowOff = pt * chordStride - pt
             val tHi = min(numSamples - 1, pt + maxChordSpan)
             for (t in pt + 1..tHi) {
                 val dx = sx[t] - x0
@@ -337,16 +510,12 @@ object PinyinSyllableGlideDecoder {
             }
         }
 
-        class SylEdge(
-            val tStart: Int,
-            val tEnd: Int,
-            val syllable: String,
-            val firstChar: Int,
-            val lastChar: Int,
-            val cost: Float,
-        )
-
-        val edgesFrom = Array(numSamples) { ArrayList<SylEdge>() }
+        // Each edge can inspect its full syllable span, plus the corner window at its end.
+        val reusedStarts = minOf((unchanged - maxSylSteps - 2).coerceAtLeast(0), previous?.edges?.size ?: 0)
+        val edgesFrom = Array<List<SylEdge>>(numSamples) { t ->
+            if (t < reusedStarts) previous!!.edges[t] else emptyList()
+        }
+        val freshEdges = ArrayList<SylEdge>()
         val maxEdges = MAX_EDGES_PER_START_SYLLABLE
 
         // Reusable DP buffers for DFS over the 410-syllable trie from each t0.
@@ -361,6 +530,13 @@ object PinyinSyllableGlideDecoder {
             val prevMax = dpMaxT[depth]
             val prevRow = dp[depth]
             val syl = node.syllable
+            if (incompleteTail && syl == null && numSamples - 1 in prevMin..prevMax) {
+                val last = numSamples - 1
+                val cost = prevRow[last]
+                if (cost <= MAX_EDGE_COST) {
+                    freshEdges.add(SylEdge(t0, last, node.prefix, nodeIdx, firstChar, prevChar, cost))
+                }
+            }
             if (syl != null) {
                 // Only penalize 1-letter vowel syllables (a, e, o) when they sit on a flat pass-through;
                 // a sharp turning point on e/a/o (e.g. i -> e -> l in "太饿了") is an intentional vertex.
@@ -383,10 +559,10 @@ object PinyinSyllableGlideDecoder {
                         bestT1 = t
                     }
                 }
-                val list = edgesFrom[t0]
+                val list = freshEdges
                 val maxEdgeCost = MAX_EDGE_COST + 1.8f * (syl.length - 2).coerceAtLeast(0)
                 if (bestT1 >= 0 && bestC1 <= maxEdgeCost) {
-                    list.add(SylEdge(t0, bestT1, syl, firstChar, prevChar, bestC1))
+                    list.add(SylEdge(t0, bestT1, syl, nodeIdx, firstChar, prevChar, bestC1))
                     if (maxEdges > 1) {
                         var bestT2 = -1
                         var bestC2 = Float.POSITIVE_INFINITY
@@ -417,7 +593,7 @@ object PinyinSyllableGlideDecoder {
                         }
                         if (pickT2 >= 0) {
                             val pickC2 = if (pickT2 == bestCornerT) bestCornerC else bestC2
-                            list.add(SylEdge(t0, pickT2, syl, firstChar, prevChar, pickC2))
+                            list.add(SylEdge(t0, pickT2, syl, nodeIdx, firstChar, prevChar, pickC2))
                         }
                     }
                 }
@@ -450,7 +626,7 @@ object PinyinSyllableGlideDecoder {
                         val base = prevRow[pt]
                         if (base >= 1e8f) continue
                         val actual = (t - pt) * stepArc
-                        val cell = pt * numSamples + t
+                        val cell = pt * chordStride + (t - pt)
                         val travel = travelCost(actual, ideal, chordLenTable[cell]) + chordDevTable[cell]
                         val cand = base + travel
                         if (cand < best) best = cand
@@ -472,7 +648,9 @@ object PinyinSyllableGlideDecoder {
             }
         }
 
-        for (t0 in 0 until numSamples) {
+        for (t0 in reusedStarts until numSamples) {
+            checkActive?.invoke()
+            freshEdges.clear()
             for (c in 0..25) {
                 val child = rootChildren[c]
                 if (child == -1) continue
@@ -483,7 +661,7 @@ object PinyinSyllableGlideDecoder {
                 dpMaxT[1] = t0
                 dfs(t0, c, 1, child, c)
             }
-            val list = edgesFrom[t0]
+            val list = freshEdges
             if (list.size > 1) {
                 val baseCost = list.minOf { it.cost }
                 // Allow longer syllables (e.g. nian, wang, zhuang) proportionally more cumulative
@@ -494,45 +672,12 @@ object PinyinSyllableGlideDecoder {
                     list.subList(56, list.size).clear()
                 }
             }
+            edgesFrom[t0] = list.toList()
         }
 
         // 4. Time-synchronous Beam Search over the Syllable Lattice from t = 0 to numSamples - 1.
-        class BeamState(
-            val tStart: Int,
-            val tEnd: Int,
-            val lastChar: Int,
-            val cost: Float,
-            val syllable: String,
-            val prev: BeamState?,
-            val sylCount: Int,
-            val fullSpelling: String = if (prev == null) syllable else prev.fullSpelling + syllable,
-            val joinedPinyin: String = if (prev == null) syllable else "${prev.joinedPinyin}'$syllable",
-        ) {
-            fun syllablesList(): List<String> {
-                val out = ArrayList<String>(sylCount)
-                var cur: BeamState? = this
-                while (cur != null) {
-                    out.add(cur.syllable)
-                    cur = cur.prev
-                }
-                out.reverse()
-                return out
-            }
-
-            fun spansList(): List<Triple<Int, Int, String>> {
-                val out = ArrayList<Triple<Int, Int, String>>(sylCount)
-                var cur: BeamState? = this
-                while (cur != null) {
-                    out.add(Triple(cur.tStart, cur.tEnd, cur.syllable))
-                    cur = cur.prev
-                }
-                out.reverse()
-                return out
-            }
-        }
-
         val beamWidth = if (preview) PREVIEW_BEAM_WIDTH else DEFAULT_BEAM_WIDTH
-        val beams = Array(numSamples) { ArrayList<BeamState>() }
+        val minEndT = (numSamples - 4).coerceAtLeast(0)
         val bestCostAt = FloatArray(numSamples) { Float.POSITIVE_INFINITY }
         val beamMargin = 4.5f
 
@@ -546,9 +691,83 @@ object PinyinSyllableGlideDecoder {
             else -> null
         }
         val useInlineLm = !preview && activeLm != null && totalArc >= 10f
+        val capacities = IntArray(numSamples) { t ->
+            when {
+                t >= minEndT -> FINISH_WINDOW
+                useInlineLm -> beamWidth + INLINE_LM_WINDOW
+                else -> beamWidth
+            }
+        }
+        val byCostThenArrival = Comparator<BeamState> { a, b ->
+            val byCost = java.lang.Float.compare(a.cost, b.cost)
+            if (byCost == 0) a.order.compareTo(b.order) else byCost
+        }
+        val beams = Array(numSamples) { java.util.TreeSet(byCostThenArrival) }
+        val fullBucketCutoff = FloatArray(numSamples) { Float.POSITIVE_INFINITY }
+        val statesBySpelling = Array(numSamples) { HashMap<String, BeamState>() }
+        // Multiple edges for a syllable can extend the same parent. Reuse the
+        // resulting spelling and its string hash within that parent's expansion.
+        val appendedSpellings = arrayOfNulls<String>(nodes.size)
+        val spellingOwners = arrayOfNulls<BeamState>(nodes.size)
+        var stateOrder = 0
+        // Keep the same best distinct spellings and tie order as sorting the entire bucket.
+        fun offer(edge: SylEdge, cost: Float, parent: BeamState?) {
+            val end = edge.tEnd
+            val best = bestCostAt[end]
+            if (cost > best + beamMargin) return
+            if (cost < best) bestCostAt[end] = cost
+            if (cost >= fullBucketCutoff[end]) return
+            val id = edge.syllableId
+            val spelling = when {
+                parent == null -> edge.syllable
+                spellingOwners[id] === parent -> appendedSpellings[id]!!
+                else -> (parent.fullSpelling + edge.syllable).also {
+                    spellingOwners[id] = parent
+                    appendedSpellings[id] = it
+                }
+            }
+            val states = beams[end]
+            val bySpelling = statesBySpelling[end]
+            val existing = bySpelling[spelling]
+            if (existing != null) {
+                if (cost >= existing.cost) return
+                states.remove(existing)
+            } else if (states.size == capacities[end]) {
+                bySpelling.remove(states.pollLast()!!.fullSpelling)
+            }
+            val state = BeamState(
+                edge.tStart, end, edge.lastChar, cost, edge.syllable, parent,
+                (parent?.sylCount ?: 0) + 1, spelling, order = stateOrder++,
+            )
+            states.add(state)
+            bySpelling[spelling] = state
+            if (states.size == capacities[end]) fullBucketCutoff[end] = states.last().cost
+        }
+        val stableBeamEnd = (reusedStarts - maxTransSteps).coerceAtLeast(0)
+        val checkpoints = session?.beamCheckpoints.orEmpty()
+        val checkpointIndex = checkpoints.indexOfLast {
+            it.next <= stableBeamEnd && it.context == context && it.scorer == activeLm && it.preview == preview &&
+                (0 until it.next + maxTransSteps).all { sample ->
+                    previous?.velocityCosts?.get(sample) == velCost?.get(sample)
+                }
+        }
+        val checkpoint = checkpoints.getOrNull(checkpointIndex)
+        onStage?.invoke(if (checkpoint == null) "beam" else "beamResumed")
+        if (checkpoint != null) {
+            stateOrder = checkpoint.nextOrder
+            checkpoint.bestCosts.copyInto(bestCostAt, destinationOffset = checkpoint.next)
+            for ((index, states) in checkpoint.buckets.withIndex()) {
+                val t = checkpoint.next + index
+                beams[t].addAll(states)
+                if (states.size == capacities[t]) fullBucketCutoff[t] = beams[t].last().cost
+                for (state in states) statesBySpelling[t][state.fullSpelling] = state
+            }
+        }
         val lmCache = HashMap<String, Double>(256)
-        var inlineLmCalls = 0
+        if (checkpoint != null) lmCache.putAll(checkpoint.lmScores)
+        var inlineLmCalls = checkpoint?.inlineCalls ?: 0
         fun cachedLmScore(joined: String, respectInlineBudget: Boolean): Double? {
+            checkActive?.invoke()
             if (activeLm == null) return null
             lmCache[joined]?.let { return if (it.isNaN()) null else it }
             if (respectInlineBudget && inlineLmCalls >= MAX_INLINE_LM_CALLS) return null
@@ -562,46 +781,51 @@ object PinyinSyllableGlideDecoder {
         // Seed starting syllables near t = 0 (allow slight start jitter up to 3 samples,
         // with extra start-key anchoring at t = 0 since initial touch accuracy is highest).
         val maxStartT = min(3, numSamples - 1)
-        for (t0 in 0..maxStartT) {
+        if (checkpoint == null) for (t0 in 0..maxStartT) {
             val headCost = START_HEAD_WEIGHT * t0 * stepArc
             for (edge in edgesFrom[t0]) {
                 val startAnchor = START_ANCHOR_WEIGHT * pointCost[edge.firstChar][0]
                 val total = headCost + startAnchor + edge.cost + SYLLABLE_PENALTY
-                if (total <= bestCostAt[edge.tEnd] + beamMargin) {
-                    if (total < bestCostAt[edge.tEnd]) bestCostAt[edge.tEnd] = total
-                    beams[edge.tEnd].add(BeamState(edge.tStart, edge.tEnd, edge.lastChar, total, edge.syllable, null, 1))
-                }
+                offer(edge, total, null)
             }
         }
 
         val finished = ArrayList<BeamState>()
-        val minEndT = (numSamples - 4).coerceAtLeast(0)
-        var lastInlineLmT = -10
+        val transitionCosts = FloatArray((maxTransSteps + 1) * 26 * 26)
+        val transitionsByEnding = arrayOfNulls<Transitions>(52)
+        var lastInlineLmT = checkpoint?.lastInline ?: -10
+        val checkpointAt = if (reuseLattice) numSamples - maxSylSteps - maxTransSteps - 7 else -1
+        val checkpointSpacing = 16
+        val nextCheckpoints = checkpoints.take(checkpointIndex + 1).toMutableList()
 
-        for (t in 0 until numSamples) {
+        for (t in (checkpoint?.next ?: 0) until numSamples) {
+            if (t > (checkpoint?.next ?: 3) &&
+                (t == checkpointAt || t == checkpointAt - checkpointSpacing || t == checkpointAt - 2 * checkpointSpacing)
+            ) {
+                val end = min(numSamples, t + maxSylSteps + maxTransSteps)
+                nextCheckpoints.add(BeamPrefix(
+                    t, (t until end).map { beams[it].toList() }, bestCostAt.copyOfRange(t, end),
+                    stateOrder, HashMap(lmCache), inlineLmCalls, lastInlineLmT, context, activeLm, preview,
+                ))
+            }
             val bucket = beams[t]
+            checkActive?.invoke()
             if (bucket.isEmpty()) continue
             // Prune bucket keeping best state per spelling up to beamWidth for expansion,
             // while preserving an extra LM rerank window on crowded mid-stroke buckets and
             // up to 256 distinct spellings at the finish line (t >= minEndT).
-            bucket.sortBy { it.cost }
             val allowBucketLm = useInlineLm && t < minEndT &&
                 bucket.size > beamWidth &&
                 t - lastInlineLmT >= 3 &&
                 inlineLmCalls < MAX_INLINE_LM_CALLS
             val keepLimit = when {
-                t >= minEndT -> maxOf(beamWidth, 256)
-                allowBucketLm -> beamWidth + 24
+                t >= minEndT -> FINISH_WINDOW
+                allowBucketLm -> beamWidth + INLINE_LM_WINDOW
                 else -> beamWidth
             }
-            val deduped = ArrayList<BeamState>(min(bucket.size, keepLimit))
-            val seenKey = HashSet<String>(min(bucket.size, keepLimit) * 2)
-            for (st in bucket) {
-                if (!seenKey.add(st.fullSpelling)) continue
-                deduped.add(st)
-                if (deduped.size >= keepLimit) break
-            }
+            val deduped = bucket.take(keepLimit).toMutableList()
             bucket.clear()
+            statesBySpelling[t].clear()
             // On-the-fly LM pruning when a mid-stroke bucket overflows beamWidth:
             // re-rank the top geometric window with cached prefix LM scores so valid
             // multi-syllable phrases (e.g. you'yu'tai'e'le, leng'chao're'feng) survive
@@ -609,7 +833,7 @@ object PinyinSyllableGlideDecoder {
             if (allowBucketLm && deduped.size > beamWidth) {
                 lastInlineLmT = t
                 var bucketCalls = 0
-                val rerankCount = min(deduped.size, beamWidth + 24)
+                val rerankCount = min(deduped.size, beamWidth + INLINE_LM_WINDOW)
                 val rankScores = DoubleArray(rerankCount)
                 for (i in 0 until rerankCount) {
                     val st = deduped[i]
@@ -644,29 +868,39 @@ object PinyinSyllableGlideDecoder {
                 if (pruned.size < beamWidth) pruned.add(st)
                 if (t >= minEndT) {
                     val endAnchor = END_ANCHOR_WEIGHT * pointCost[st.lastChar][numSamples - 1]
-                    finished.add(BeamState(st.tStart, st.tEnd, st.lastChar, st.cost + tailCost + endAnchor, st.syllable, st.prev, st.sylCount, st.fullSpelling, st.joinedPinyin))
+                    finished.add(BeamState(st.tStart, st.tEnd, st.lastChar, st.cost + tailCost + endAnchor, st.syllable, st.prev, st.sylCount, st.fullSpelling))
                 }
             }
 
             // Expand each surviving state to next syllable starting at tNext >= t.
             val maxNextT = min(numSamples - 1, t + maxTransSteps)
-            for (st in pruned) {
-                if (st.sylCount >= 12) continue
+            transitionCosts.fill(Float.NaN, toIndex = (maxNextT - t + 1) * 26 * 26)
+            fun fillTransitions(lastChar: Int, singleLetter: Boolean, options: Transitions) {
+                options.reset(t)
                 for (tNext in t..maxNextT) {
                     val nextEdges = edgesFrom[tNext]
                     if (nextEdges.isEmpty()) continue
-                    val chordPen = if (tNext == t) 0f else chordDevTable[t * numSamples + tNext]
+                    val chordCell = t * chordStride + (tNext - t)
+                    val chordPen = chordDevTable[chordCell]
                     if (chordPen > 6.5f) continue
                     val actual = (tNext - t) * stepArc
                     for (edge in nextEdges) {
                         // A consecutive syllable ending on the same key (e.g. shu + yu on 'u') cannot
                         // be hallucinated at the stroke endpoint without actually leaving and returning.
-                        if (edge.lastChar == st.lastChar && (edge.tEnd - t) * stepArc < 0.85f) continue
+                        if (edge.lastChar == lastChar && (edge.tEnd - t) * stepArc < 0.85f) continue
                         val isVowelStart = edge.firstChar == ('a' - 'a') || edge.firstChar == ('e' - 'a') || edge.firstChar == ('o' - 'a')
-                        val sameKey = !isVowelStart && edge.firstChar == st.lastChar
-                        val adjKey = !isVowelStart && !sameKey && keyDist[st.lastChar][edge.firstChar] <= 1.25f
+                        val sameKey = !isVowelStart && edge.firstChar == lastChar
+                        val adjKey = !isVowelStart && !sameKey && keyDist[lastChar][edge.firstChar] <= 1.25f
                         if (tNext == t && !sameKey && !adjKey) continue
-                        val transCost = if (tNext == t) {
+                        // Short vowel repeats depend on the previous spelling. The remaining
+                        // transition cost depends only on the samples and the two keys.
+                        if (tNext > t && isVowelStart && edge.firstChar == lastChar &&
+                            singleLetter && actual < 0.65f
+                        ) continue
+                        val costIndex = ((tNext - t) * 26 + lastChar) * 26 + edge.firstChar
+                        var transCost = transitionCosts[costIndex]
+                        if (transCost.isNaN()) {
+                            transCost = if (tNext == t) {
                             if (sameKey) {
                                 // Avoid double-counting the shared key's pointCost when consecutive
                                 // syllables share a boundary letter (e.g. zhong + guo, jin + nian).
@@ -677,49 +911,70 @@ object PinyinSyllableGlideDecoder {
                                 BOUNDARY_REPEAT_COST + 0.15f
                             }
                         } else {
-                            // Prevent splitting a single syllable on a near-zero displacement vowel repeat
-                            // (e.g. er -> e + er, hen -> he + en) while the finger is still on the same key.
-                            if (isVowelStart && edge.firstChar == st.lastChar && st.syllable.length == 1 && actual < 0.65f) {
-                                continue
-                            }
-                            val ideal = keyDist[st.lastChar][edge.firstChar]
+                            val ideal = keyDist[lastChar][edge.firstChar]
                             val vPen = if (velCost != null) velCost[tNext] else 0f
-                            val vowelRepeatPen = if (isVowelStart && edge.firstChar == st.lastChar && actual < 0.65f) 1.8f else 0f
+                            val vowelRepeatPen = if (isVowelStart && edge.firstChar == lastChar && actual < 0.65f) 1.8f else 0f
                             // For vowel-start transitions (e.g. li -> ou on an o->i->u swipe for "lou"),
                             // penalize teleporting without traveling to the vowel key or moving opposite
                             // to the ideal key-to-key vector.
                             var vowelDirPen = 0f
-                            if (isVowelStart && edge.firstChar != st.lastChar && ideal >= 0.8f) {
+                            if (isVowelStart && edge.firstChar != lastChar && ideal >= 0.8f) {
                                 if (actual < 0.5f * ideal) {
                                     vowelDirPen += 1.6f * (0.5f * ideal - actual)
                                 }
                                 val moveDx = sx[tNext] - sx[t]
                                 val moveDy = sy[tNext] - sy[t]
-                                val idealDx = kx[edge.firstChar] - kx[st.lastChar]
-                                val idealDy = ky[edge.firstChar] - ky[st.lastChar]
+                                val idealDx = kx[edge.firstChar] - kx[lastChar]
+                                val idealDy = ky[edge.firstChar] - ky[lastChar]
                                 if (moveDx * idealDx + moveDy * idealDy < 0f) {
                                     vowelDirPen += 2.0f
                                 }
                             }
                             val straightPassPen = STRAIGHT_PASS_START_PENALTY * (1f - cornerSharpness[tNext])
-                            val transChordLen = chordLenTable[t * numSamples + tNext]
+                            val transChordLen = chordLenTable[chordCell]
                             (travelCost(actual, ideal, transChordLen, transTravelSlack) + chordPen + vPen + vowelRepeatPen + vowelDirPen + straightPassPen).coerceAtLeast(0f)
                         }
+                            transitionCosts[costIndex] = transCost
+                        }
                         if (transCost > 8.5f) continue
-                        val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY
-                        val tEnd = edge.tEnd
-                        val bestEnd = bestCostAt[tEnd]
-                        if (newCost > bestEnd + beamMargin) continue
-                        if (newCost < bestEnd) bestCostAt[tEnd] = newCost
-                        beams[tEnd].add(
-                            BeamState(edge.tStart, tEnd, edge.lastChar, newCost, edge.syllable, st, st.sylCount + 1),
-                        )
+                        if (edge.tEnd > t) options.add(edge, transCost)
                     }
+                }
+            }
+            for (st in pruned) {
+                if (st.sylCount >= MAX_STROKE_SYLLABLES) continue
+                val singleLetter = st.syllable.length == 1
+                val ending = st.lastChar + if (singleLetter) 26 else 0
+                val options = transitionsByEnding[ending] ?: Transitions().also {
+                    transitionsByEnding[ending] = it
+                }
+                if (options.sample != t) fillTransitions(st.lastChar, singleLetter, options)
+                for (i in 0 until options.size) {
+                    val edge = options.edges[i]!!
+                    val transCost = options.costs[i]
+                    val newCost = st.cost + transCost + edge.cost + SYLLABLE_PENALTY
+                    offer(edge, newCost, st)
                 }
             }
         }
 
-        if (finished.isEmpty()) return emptyList()
+        if (session != null && !incompleteTail) {
+            session.lattice = if (reuseLattice) {
+                LatticePrefix(sx, sy, kx, ky, valid, edgesFrom.asList(), velCost, chordStride, chordLenTable, chordDevTable)
+            } else null
+            session.beamCheckpoints = nextCheckpoints.takeLast(3)
+        }
+        // An open syllable (e.g. the x of xiang) can only terminate this trajectory.
+        // Keep all complete readings ahead of this fallback, and keep endpoint-only
+        // edges out of the session reused when the finger continues.
+        if (finished.isEmpty()) {
+            if (incompleteTail) return emptyList()
+            return decodeTrajectory(
+                xs, ys, keyCenters, keyWidthPx, limit, preview, rescoreWithLibime, context, ts,
+                lmScorer, checkActive, session, onStage, incompleteTail = true,
+            )
+        }
+        onStage?.invoke("rescore")
         finished.sortBy { it.cost }
 
         // On multi-syllable strokes with an active LM, score the top distinct parent prefixes
@@ -755,10 +1010,11 @@ object PinyinSyllableGlideDecoder {
         val bestBeamBySpelling = HashMap<String, BeamState>(limit * 4)
         val seenSpellings = HashSet<String>(limit * 4)
         val finalPrefixCounts = HashMap<String, Int>(64)
-        val rescorePool = if (activeLm != null) {
-            if (totalArc >= 14f) minOf(36, maxOf(limit, 32)) else minOf(32, maxOf(limit, 28))
-        } else {
-            limit
+        val rescorePool = when {
+            activeLm == null -> limit
+            preview -> PREVIEW_RESCORE_POOL
+            totalArc >= 14f -> minOf(36, maxOf(limit, 32))
+            else -> minOf(32, maxOf(limit, 28))
         }
         val bestGeoCost = finished.minOf { it.cost }
         for (st in finished) {
@@ -863,8 +1119,26 @@ object PinyinSyllableGlideDecoder {
         // Attenuate multi-syllable LM bonus on short strokes (totalArc < 7 key-widths) so high-frequency
         // 2-char words (e.g. 属于, 里欧) do not override true 1-syllable swipes (shu, lou, er).
         val arcScale = ((totalArc - 2.5f) / 4.5f).coerceIn(0.25f, 1.0f).toDouble()
-        val rescored = geoBest.map { cand ->
-            val joined = cand.syllables.joinToString("'")
+        val readings = geoBest.map { it.syllables.joinToString("'") }
+        if (lmScorer == null) {
+            // LibIME reuses the shared prefix between consecutive readings.
+            // Keep the original candidate order for the ranking's tie break.
+            val missing = readings.filterNot(lmCache::containsKey).sorted()
+            var next = 0
+            if (geoBest.first().syllables.size >= 10) {
+                // Keep the conversion handle free for live candidates. A lift can
+                // arrive mid-batch, so hand only the remaining readings to both workers.
+                while (next < missing.size && session?.fingerLifted == false) {
+                    cachedLmScore(missing[next++], respectInlineBudget = false)
+                }
+                if (next < missing.size) {
+                    lmCache.putAll(LibimePinyin.sentenceScoresForGlide(missing.subList(next, missing.size), context, checkActive))
+                }
+            }
+            for (index in next until missing.size) cachedLmScore(missing[index], respectInlineBudget = false)
+        }
+        val rescored = geoBest.mapIndexed { index, cand ->
+            val joined = readings[index]
             val lmScore = cachedLmScore(joined, respectInlineBudget = false)
             val shapePen = SHAPE_WEIGHT * shapeDistance(cand.spelling)
             // Balance geometry (-1.85) and LibIME LM (+0.78) so a 1-key touch drift (e.g. touching 'i'

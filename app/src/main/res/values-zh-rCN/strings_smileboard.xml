@@ -1,10 +1,17 @@
 <resources>
     <string name="smileboard_fork_attribution">WM SmileBoard，基于 Wasi Master 的 WM Keyboard。上游源码：https://github.com/wasi-master/wmkeyboard。保留原作者版权声明和 MIT 许可文本。</string>
     <string name="smileboard_pinyin_decoder_title">拼音解码方式</string>
-    <string name="smileboard_pinyin_decoder_subtitle">用于内置全拼，共用词库与学习记录</string>
+    <string name="smileboard_pinyin_decoder_subtitle">用于内置全拼。LibIME 需下载 KenLM，Flash 和 Pumpkin 还需各自的模型。</string>
     <string name="smileboard_pinyin_decoder_standard">原版</string>
     <string name="smileboard_pinyin_decoder_joint">整句纠错（内置图）</string>
     <string name="smileboard_pinyin_decoder_libime">整句纠错（LibIME）</string>
+    <string name="smileboard_pinyin_model_flash">Flash E73M</string>
+    <string name="smileboard_pinyin_model_pumpkin">Pumpkin E88M</string>
+    <string name="smileboard_pinyin_model_download_hint">可选下载，%1$s</string>
+    <string name="smileboard_pinyin_model_downloading">已下载 %1$s，共 %2$s</string>
+    <string name="smileboard_pinyin_model_paused">已暂停，已下载 %1$s</string>
+    <string name="smileboard_pinyin_model_ready">已下载</string>
+    <string name="smileboard_pinyin_model_failed">下载失败，请重试</string>
     <string name="smileboard_pinyin_panel_title">拼音分组候选</string>
     <string name="smileboard_pinyin_panel_subtitle">在展开候选的左侧显示拼音读音分组和单字筛选</string>
     <string name="smileboard_candidate_pin_row_title">展开时固定候选首行</string>
